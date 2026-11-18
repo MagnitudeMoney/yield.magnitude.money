@@ -1,0 +1,802 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CropCalculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the OpenOrigin splash family's tokens; inputs on the left as a field
+   notebook, the year's answer pinned on the right (stacked on a phone). */
+:root{--bg:#f4f3ea;--fg:#1b1f1d;--muted:#5f665f;--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f665f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");--rule:#dddbcc;--surface:#fbfaf4;--pill:#e9e8da;--accent:#46682f;--loss:#a33a2a;
+--display:"Newsreader",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141512;--fg:#e9e9e2;--muted:#a2a597;--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a2a597' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");--rule:#393b32;--surface:#1b1c18;--pill:#2a2b24;--accent:#a3c77a;--loss:#e08a78;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141512;--fg:#e9e9e2;--muted:#a2a597;--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a2a597' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");--rule:#393b32;--surface:#1b1c18;--pill:#2a2b24;--accent:#a3c77a;--loss:#e08a78;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--rule)}
+a:hover{text-decoration-color:currentColor}
+.wrap{max-width:68rem;margin-inline:auto;display:flex;flex-direction:column;gap:40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:var(--mono);font-size:15px;color:var(--muted)}
+.top b{font-weight:500;color:var(--fg)}
+/* Language and currency, top right and quiet (Erik, 2026-11-05). */
+.prefs{margin-left:auto;display:flex;gap:4px;position:relative}
+.pref{display:inline-flex;align-items:center;gap:4px;font:500 13px/16px var(--mono);color:var(--muted);background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;cursor:pointer}
+.pref:hover,.pref[aria-expanded="true"]{background:var(--pill);color:var(--fg)}
+.pref svg{width:16px;height:16px}
+.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;min-width:13rem;padding:4px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.menu button{font:400 14px/20px var(--body);color:var(--fg);text-align:left;background:none;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:16px}
+.menu button:hover{background:var(--pill)}
+.menu button[aria-checked="true"]{font-weight:600}
+.menu button span{color:var(--muted)}
+.head{display:flex;flex-direction:column;gap:16px;max-width:40rem}
+/* Twelve crops, top right (Erik, 2026-11-05): picking one names the crop in the headline. */
+.hero{display:grid;gap:32px}
+@media (min-width:900px){.hero{grid-template-columns:minmax(0,40rem) auto;justify-content:space-between;align-items:start}}
+.crops{display:flex;flex-direction:column;gap:8px}
+.crops-h{display:flex;justify-content:space-between;align-items:center;gap:16px;height:16px}
+.crops-h .link{font-size:13px;line-height:16px}
+/* Demo | Clear, up by the crop (Erik, 2026-11-05): Demo brings back the example once it's gone. */
+.hacts{display:flex;align-items:center;gap:16px}
+.sharecrop{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--accent)}
+.sharecrop:hover{text-decoration:underline;text-underline-offset:3px}
+.sharecrop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Search, under the tiles (Erik, 2026-11-05: "so people can search anything ... without showing them all"). Typing shows
+   only the best match, big, above the box, with Yes to take it. */
+.cropq{font:400 16px/24px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:8px 16px;width:100%;box-sizing:border-box}
+.cropq:focus{outline:none;border-color:var(--fg)}
+/* A pill like Email myself, with Yes inside its right end where that field's arrow sits; Enter does the
+   same, Backspace or Escape goes back (Erik, 2026-11-05). .qwrap .cropq outranks the page's text-field rule. */
+.qwrap{position:relative}
+.qwrap .cropq{border-radius:999px;padding:12px 84px 12px 20px;line-height:24px}
+.qyes{position:absolute;right:6px;top:50%;transform:translateY(-50%);height:36px;padding:0 16px;border:0;border-radius:999px;cursor:pointer;font:500 14px/36px var(--body);background:var(--fg);color:var(--bg)}
+.qyes:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cropgrid .match{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:16px 20px;border:1px solid var(--accent);border-radius:12px;background:var(--pill)}
+.cropgrid .match .e{font-size:56px}
+.cropgrid .match b{font:400 28px/1.1 var(--display);color:var(--fg);flex:1;min-width:0;overflow-wrap:anywhere}
+.cropgrid .match .ask{flex:none;padding:8px 20px}
+.crops .k{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+.cropgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+/* The grid is the result box's width (22rem), so the two line up down the right side. */
+@media (min-width:900px){.crops{width:22rem}}
+.cropgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px 8px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;cursor:pointer;font:400 12px/16px var(--body);color:var(--muted);transition:border-color 150ms ease,background-color 150ms ease}
+.cropgrid button:hover{border-color:var(--muted)}
+.cropgrid button[aria-pressed="true"]{border-color:var(--accent);background:var(--pill);color:var(--fg);font-weight:500}
+.cropgrid .e{font-size:28px;line-height:1}
+.cropgrid .big{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:16px;padding:16px 20px;border-color:var(--accent);background:var(--pill);text-align:left}
+.cropgrid .big .e{font-size:56px}
+.cropgrid .big b{font:400 28px/1.1 var(--display);color:var(--fg);flex:1}
+.pill{align-self:flex-start;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;background:var(--pill);border-radius:999px;padding:4px 12px;margin:0}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(36px,6vw,56px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.line{font-size:clamp(17px,2.4vw,19px);margin:0;text-wrap:pretty}
+[hidden]{display:none!important}
+.example{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:14px;color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;align-items:start}
+/* One column on the right holds the crop picker and the result, so the result sits right under the
+   picker however tall the headline is (Erik, 2026-11-05: "move closer", "no big gap"). On a phone the
+   order is headline, crops, form, result. */
+.left{display:flex;flex-direction:column;gap:40px;min-width:0}
+.right{display:flex;flex-direction:column;gap:24px;min-width:0;align-self:stretch}
+@media (max-width:899px){.left,.right{display:contents}.head{order:1}.crops{order:2}#calc{order:3}.side{order:4}}
+
+@media (min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 22rem}}
+form{display:flex;flex-direction:column;gap:32px;min-width:0}
+fieldset{border:0;border-top:1px solid var(--rule);margin:0;padding:16px 0 0;display:flex;flex-direction:column;gap:16px;min-width:0}
+legend{float:left;width:100%;padding:0;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+legend+*{clear:both}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:16px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);min-width:0}
+input[type=number],input[type=text],input[type=date],select{font:500 16px/24px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:8px 12px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+/* Our own chevron, 16px in from the edge: the native one sits hard against it. --chev is defined per theme. */
+select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:var(--chev);background-position:right 16px center;background-size:16px 16px;background-repeat:no-repeat}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--pill);border-radius:10px;padding:4px;align-self:flex-start}
+.seg button{font:500 14px/20px var(--body);color:var(--muted);background:none;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:15px;cursor:pointer}
+.check input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--accent);flex:none}
+.hint{font-size:14px;color:var(--muted);margin:0}
+.ask{font:500 15px/24px var(--body);color:var(--bg);background:var(--fg);border:1px solid var(--fg);border-radius:999px;padding:8px 16px;cursor:pointer}
+.ask:hover{opacity:.85}
+.ytabs{display:flex;width:100%;align-self:stretch}
+.ytabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px}
+.ytabs b{font:500 13px/16px var(--body);font-variant-numeric:tabular-nums;color:var(--muted)}
+.ytabs b.loss{color:var(--loss,#a33)}
+.ytabs button[aria-pressed="true"] b{color:var(--fg)}
+/* inc's card email capture, as on brainbridge.sh: a round field with its arrow inside. */
+.capture{position:relative}
+.capture input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:12px 52px 12px 20px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--fg)}
+.capture input:focus{outline:none;border-color:var(--fg)}
+.capture button{all:unset;cursor:pointer;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:999px;display:grid;place-items:center;background:var(--fg);color:var(--bg)}
+.capture button svg{width:18px;height:18px}
+.capture button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Easy | Advanced (Erik, 2026-11-05): Easy hides, never clears, so the number is the same in both. */
+.modebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+form.easy [data-adv]{display:none!important}
+.acts2{display:flex;flex-direction:column;gap:8px}
+.ask2{font:500 15px/24px var(--body);color:var(--fg);background:none;border:1px solid var(--rule);border-radius:999px;padding:8px 16px;cursor:pointer}
+.ask2:hover{background:var(--pill)}
+.sharelink{font:13px/20px var(--mono);width:100%;margin-top:8px;padding:8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--fg)}
+dialog.agent{width:min(36rem,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:1px solid var(--rule);border-radius:12px;background:var(--surface);color:var(--fg);padding:24px}
+dialog.agent::backdrop{background:rgb(0 0 0 / .4)}
+dialog.agent>div{display:flex;flex-direction:column;gap:16px}
+.agent-head{display:flex;align-items:baseline;gap:16px}
+.agent-head h2{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.15;margin:0;flex:1;text-wrap:balance}
+.agent-close{all:unset;cursor:pointer;font-size:24px;line-height:1;color:var(--muted);padding:0 4px}
+.agent-close:hover{color:var(--fg)}
+.agent pre{font:13px/1.6 var(--mono);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:16px;margin:0;white-space:pre-wrap;max-height:45vh;overflow:auto}
+.agent textarea{font:16px/1.5 var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:12px;width:100%;box-sizing:border-box;resize:vertical}
+.agent .row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.split{display:flex;flex-direction:column;gap:8px}
+.split input[type=range]{width:100%;accent-color:var(--accent)}
+.split .ends{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pairs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.chip{font:500 14px/20px var(--body);color:var(--fg);background:var(--pill);border:0;border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip:hover{background:var(--rule)}
+.yr{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:.12em}
+.yr:hover{text-decoration-style:solid}
+.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.crop{display:flex;flex-direction:column;gap:16px}
+.crop h3{font-family:var(--display);font-weight:500;font-size:22px;margin:0}
+/* The answer */
+/* The box and the email field below it scroll together. */
+.side{position:sticky;top:calc(16px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:24px;min-width:0}
+.mailme{padding-inline:8px}
+/* Under the field: what to attach (Erik, 2026-11-06). */
+.mailopts{display:flex;flex-wrap:wrap;gap:8px 24px}
+.mailopts .check{font-size:14px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.mailme .k{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+.answer{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:24px;min-width:0}
+.answer .k{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+.big{font-family:var(--display);font-size:48px;line-height:1;letter-spacing:-.02em;margin:16px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.loss{color:var(--loss)}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 0;font-variant-numeric:tabular-nums}
+dt{color:var(--muted)}dd{margin:0;text-align:right;padding-left:16px}
+dl .sum{border-top:1px solid var(--rule);padding-top:8px;color:var(--fg);font-weight:500}
+.range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;font-variant-numeric:tabular-nums}
+.range div{background:var(--bg);border-radius:8px;padding:8px 4px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.range span{font-size:12px;color:var(--muted)}
+.range b{font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.range .on{outline:2px solid var(--accent)}
+ul.pay{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-variant-numeric:tabular-nums}
+ul.pay li{display:flex;justify-content:space-between;gap:16px}
+/* Works with Magnitude.money/lens, right of the footer, with an off/on switch (Erik, 2026-11-06). On shows a
+   small copy of inc.magnitude.money's phone: the same frame and app recording, the screen placed as there. */
+.foot{position:relative}
+.lens{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+.lsw{position:relative;width:36px;height:20px;border:0;border-radius:999px;background:var(--rule);cursor:pointer;padding:0;flex:none;transition:background-color 150ms ease}
+.lsw span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform 150ms ease}
+.lsw[aria-checked="true"]{background:var(--accent)}
+.lsw[aria-checked="true"] span{transform:translateX(16px)}
+.lsw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* It opens on the page above the footer, right-aligned under the form, and pushes the footer down
+   (Erik, 2026-11-07: "have it be on the page pushing the footer down"). */
+.lensbay{display:flex;justify-content:flex-end;margin-bottom:24px}
+.lensbay[hidden]{display:none}
+.lensphone{position:relative;flex:none;width:160px;max-width:40%;aspect-ratio:630/1275;filter:drop-shadow(0 8px 20px rgba(0,0,0,.18))}
+.lensphone img{position:absolute;inset:0;width:100%;height:100%}
+.lensphone video{position:absolute;left:5.71%;top:2.27%;width:88.89%;height:95.29%;object-fit:cover;border-radius:13%/6%;background:#000}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted);border-top:1px solid var(--rule);padding-top:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header class="top"><a href="https://openorigin.sh">OpenOrigin</a><span aria-hidden="true">/</span><span>YearYield</span><span aria-hidden="true">/</span><b>CropCalculator</b><span class="prefs"><button type="button" class="pref" id="langBtn" aria-haspopup="true" aria-expanded="false" aria-controls="langMenu" aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span id="langCode">EN</span></button><button type="button" class="pref" id="curBtn" aria-haspopup="true" aria-expanded="false" aria-controls="curMenu" aria-label="Region and currency"><span id="curSym">$</span></button><span class="menu" id="langMenu" role="menu" hidden></span><span class="menu" id="curMenu" role="menu" hidden></span></span></header>
+
+
+
+<div class="grid">
+<div class="left">
+<div class="head">
+<p class="pill">Crop calculator</p>
+<h1><span id="h-pre">What will my harvest bring in</span> <button type="button" class="yr" id="yr" aria-describedby="yr-tip">this year</button>?</h1>
+<div class="seg" role="group" aria-label="Forward or Results" id="faceSeg"><button type="button" data-face="forward">Forward</button><button type="button" data-face="results">Results</button></div>
+<p class="hint" id="yr-tip">Tap the year to switch between last, this and next. Forward is the plan, Results is what happened, as in the Magnitude app. Each keeps its own numbers.</p>
+<p class="example" id="last-note" hidden>Results: put in what actually happened, so the plan has something to stand beside.</p>
+<p class="line">Measure your planting, set your prices and costs, and see the year's net before a seed goes in the ground, with a low year beside it and the dates the money arrives.</p>
+<p class="example" id="example-note"><span id="ex-desc"></span> <button type="button" class="link" id="clear">Start with your own farm</button></p>
+<p class="example" id="shared-note" hidden>Opened from a shared link. Change anything to keep these numbers in this browser.</p>
+<p class="example" id="own-note" hidden>Your own numbers, kept in this browser.</p>
+</div>
+<form id="calc" novalidate>
+<div class="modebar">
+<div class="seg" role="group" aria-label="How much to fill in"><button type="button" data-mode="easy">Easy</button><button type="button" data-mode="advanced">Advanced</button></div>
+<p class="hint" id="easy-hint">Just what the number needs. Advanced adds how you sell, price swings, a rotation and when you're paid.</p>
+</div>
+
+<fieldset>
+<legend>Your planting</legend>
+<div class="seg" role="group" aria-label="How you measure the planting">
+<button type="button" data-measure="rows">Rows</button><button type="button" data-measure="area">Acres</button><button type="button" data-measure="trees">Trees</button>
+</div>
+<div class="fields">
+<label class="f" data-show="rows">Rows<input type="number" id="rows" min="0" step="1" inputmode="decimal"></label>
+<label class="f" data-show="rows"><span data-u="rowLen">Length of a row (ft)</span><input type="number" id="rowLength" min="0" inputmode="decimal"></label>
+<label class="f" data-show="area"><span data-u="area">Acres planted</span><input type="number" id="area" min="0" inputmode="decimal"></label>
+<label class="f" data-show="trees">Trees<input type="number" id="trees" min="0" step="1" inputmode="decimal"></label>
+<label class="f" data-show="trees">Harvest every (years)<input type="number" id="every" min="1" step="1" inputmode="numeric"></label>
+</div>
+<p class="hint" data-show="trees">A Christmas tree pays once in about seven years and an apple orchard every year. Each harvest is spread over its years, so every figure here is one year's.</p>
+<div class="seg" role="group" aria-label="Units" data-adv>
+<button type="button" data-units="us">Feet and acres</button><button type="button" data-units="metric">Metres and hectares</button>
+</div>
+</fieldset>
+
+<fieldset id="main-crop"><legend>Main crop</legend></fieldset>
+
+<fieldset>
+<legend>Costs for the year</legend>
+<label class="check" data-hide="rows"><input type="checkbox" id="perUnit"><span id="perUnitLabel">Costs are per acre</span></label>
+<div class="fields" id="main-costs"></div>
+<p class="hint">Costs fall every year, harvest or not, so a low price year can lose money. The calculator says so when it does.</p>
+</fieldset>
+
+<fieldset id="alt" data-hide="trees" data-adv>
+<legend>Alternate-year crop</legend>
+<p class="hint" id="alt-off">Rotate the ground: grow something else the other year and see both years averaged.</p>
+<div class="pairs" id="alt-pairs"></div>
+<div id="alt-body" class="crop" hidden></div>
+</fieldset>
+
+<fieldset data-adv>
+<legend>When it pays</legend>
+<div class="seg" role="group" aria-label="When the harvest is paid">
+<button type="button" data-pay="atHarvest">At harvest</button><button type="button" data-pay="later">Later</button><button type="button" data-pay="split">Advance, then the rest</button>
+</div>
+<div class="fields">
+<label class="f">Harvest date<input type="date" id="harvest"></label>
+<label class="f" data-pay-show="later split">Months after harvest<input type="number" id="months" min="1" max="12" step="1" inputmode="numeric"></label>
+<label class="f" data-pay-show="split">Paid at harvest (%)<input type="number" id="harvestShare" min="0" max="100" step="5" inputmode="numeric"></label>
+</div>
+<p class="hint">Grain held in the bin sells months later; a co-op pays an advance at delivery and the balance after.</p>
+</fieldset>
+
+</form>
+</div>
+<div class="right">
+<div class="crops"><div class="crops-h"><p class="k" id="crops-k">Pick your crop</p><span class="hacts"><button type="button" class="link" id="show-example" hidden>Demo</button><button type="button" class="link" id="crop-toggle"></button></span></div><div class="cropgrid" id="crops" role="group" aria-labelledby="crops-k"></div><div class="qwrap" id="qwrap" hidden><input type="text" class="cropq" id="crop-q" placeholder="Search crops" aria-label="Search crops" autocomplete="off" enterkeyhint="done"><button type="button" class="qyes" id="crop-yes" hidden>Yes</button></div></div>
+<div class="side">
+<aside class="answer" aria-live="polite">
+<div class="seg ytabs" id="ytabs" aria-label="Year" hidden></div>
+<div>
+<p class="k" id="net-label">Net for the year</p>
+<p class="big" id="net">$0</p>
+</div>
+<dl id="vs" hidden></dl>
+<dl id="sums"></dl>
+<div id="range-box" hidden>
+<p class="k">If prices move</p>
+<div class="range" id="range" style="margin-top:8px"></div>
+<label class="check" style="margin-top:16px"><input type="checkbox" id="countLow"><span>Count the low year</span></label>
+</div>
+<div>
+<p class="k">When the money arrives</p>
+<ul class="pay" id="pay" style="margin-top:8px"></ul>
+</div>
+<div class="acts2">
+<button type="button" class="ask" id="ask">Ask my agent</button>
+<button type="button" class="ask2" id="share">Share with partner</button>
+<p class="hint" id="share-status" role="status" hidden></p>
+</div>
+<p class="hint" id="privacy">Everything stays in this browser unless you email it to yourself.</p>
+</aside>
+<div class="acts2 mailme">
+<p class="k">Email myself</p>
+<form class="capture" id="mailme"><input type="email" required autocomplete="email" enterkeyhint="send" placeholder="Enter your email" aria-label="Your email"><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button type="submit" aria-label="Email these numbers to myself"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button></form>
+<div class="mailopts"><label class="check"><input type="checkbox" id="mail-xlsx" checked><span>Excel file</span></label><label class="check"><input type="checkbox" id="mail-pdf" checked><span>PDF</span></label></div>
+<p class="hint" id="mailme-status" role="status" hidden></p>
+<p class="hint"><a id="feedback" href="#" hidden>Send us feedback</a></p>
+</div>
+</div>
+</div>
+<dialog class="agent" id="fbk" aria-labelledby="fbk-t"><div>
+<div class="agent-head"><h2 id="fbk-t">Send us feedback</h2><button type="button" class="agent-close" aria-label="Close">×</button></div>
+<label class="f" for="fbk-text">What would make this more useful? What's wrong or missing?</label>
+<textarea id="fbk-text" rows="6"></textarea>
+<label class="check"><input type="checkbox" id="fbk-notify"><span>Email me when you build my request</span></label>
+<div class="row"><span class="hint" id="fbk-status" role="status"></span><button type="button" class="ask" id="fbk-send">Send</button></div>
+</div></dialog>
+<dialog class="agent" id="agent" aria-labelledby="agent-t"><div>
+<div class="agent-head"><h2 id="agent-t">Ask your agent about this estimate</h2><button type="button" class="agent-close" aria-label="Close">×</button></div>
+<p class="hint">Copy this into your AI. It holds your numbers, so it can check them with you. Nothing is sent: you paste it yourself.</p>
+<pre id="agent-text"></pre>
+<div class="row"><span class="hint" id="agent-status" role="status"></span><button type="button" class="ask" id="agent-copy">Copy</button></div>
+</div></dialog>
+</div>
+
+<div class="lensbay" id="lens-phone" hidden><span class="lensphone"><video id="lens-video" muted loop playsinline preload="none" aria-hidden="true"></video><img src="familyfarm-lens-frame.png" alt="" aria-hidden="true"></span></div>
+<footer class="foot"><span><a href="https://openorigin.sh">OpenOrigin</a> · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0 license</a> · © 2026 · Made by <a href="https://inc.magnitude.money">Magnitude</a></span><span class="lens"><span><span id="lens-w">Works with</span> <a href="https://magnitude.money/lens">Magnitude.money/lens</a></span><button type="button" class="lsw" id="lens-sw" role="switch" aria-checked="false" aria-label="Show the Magnitude app"><span></span></button></span></footer>
+</div>
+
+<script>
+/* Translations for the launch countries' languages, keyed by the English (i18n/*.json, 2026-11-05). */
+window.FF_I18N={"es-MX":{"100 hectares of soybeans":"100 hectáreas de soya","120 acres rotating corn and soybeans":"120 acres rotando maíz y soya","20 hectares of irrigated corn":"20 hectáreas de maíz de riego","50 hectares of wheat":"50 hectáreas de trigo","A Christmas tree pays once in about seven years and an apple orchard every year. Each harvest is spread over its years, so every figure here is one year's.":"Un árbol de Navidad paga una vez cada siete años más o menos, y un huerto de manzanas cada año. Cada cosecha se reparte entre sus años, así que cada cifra aquí es la de un año.","acre":"acre","Acres":"Acres","Acres planted":"Acres sembrados","Add a yield and a price to see the payments.":"Agrega un rendimiento y un precio para ver los pagos.","Advance at harvest":"Anticipo a la cosecha","Advance, then the rest":"Anticipo y luego el resto","Advanced":"Avanzado","Ahead of the plan":"Arriba de lo planeado","Alfalfa":"Alfalfa","Alternate crop":"Cultivo alterno","Alternate-year crop":"Cultivo de año alterno","Ask my agent":"Preguntarle a mi agente","Ask my agent to try it":"Pedirle a mi agente que lo calcule","Ask my agent to verify":"Pedirle a mi agente que lo revise","Ask your agent about this estimate":"Pregúntale a tu agente sobre esta estimación","Ask your agent to try it":"Pídele a tu agente que lo calcule","Ask your agent to verify this estimate":"Pídele a tu agente que revise esta estimación","At harvest":"A la cosecha","Average both years, so the rotation reads as the steady income it is":"Promedia los dos años, para que la rotación se vea como el ingreso estable que es","Balance, {n} month later":"Resto, {n} mes después","Balance, {n} months later":"Resto, {n} meses después","Barley":"Cebada","Beans":"Frijol","bushel":"bushel","Canola":"Canola","Carrots":"Zanahoria","Close":"Cerrar","Clover":"Trébol","Copy":"Copiar","Copy this into your AI. It holds your numbers, so it can check them with you. Nothing is sent: you paste it yourself.":"Copia esto en tu IA. Lleva tus números, así que puede revisarlos contigo. No se envía nada: tú mismo lo pegas.","Copy this link and send it:":"Copia este enlace y envíalo:","Corn":"Maíz","Costs are per acre":"Los costos son por acre","Costs are per {u}":"Los costos son por {u}","Costs fall every year, harvest or not, so a low price year can lose money. The calculator says so when it does.":"Los costos llegan cada año, haya cosecha o no, así que un año de precios bajos puede dejar pérdidas. La calculadora te lo dice cuando pasa.","Costs for the year":"Costos del año","Cotton":"Algodón","Count the low year":"Contar el año bajo","crate":"caja","Crop":"Cultivo","Crop calculator":"Calculadora de cosecha","Cultivating":"Labores","Currency":"Moneda","Dollars":"Dólares","Easy":"Fácil","Email myself":"Enviármelo por correo","Email these numbers to myself":"Enviarme estos números por correo","Enter your email":"Escribe tu correo","Euros":"Euros","Everything stays in this browser. Nothing is sent anywhere.":"Todo se queda en este navegador. No se envía nada a ningún lado.","Expected":"Esperado","Feet and acres":"Pies y acres","Filled with an example: {d}.":"Con datos de ejemplo: {d}.","foot of row":"pie de hilera","Forward":"Pronóstico","Forward (the plan) against Results (what happened)":"Pronóstico (lo planeado) frente a Resultados (lo que pasó)","Forward or Results":"Pronóstico o Resultados","ft":"ft","Garlic":"Ajo","Grain held in the bin sells months later; a co-op pays an advance at delivery and the balance after.":"El grano que se guarda en la bodega se vende meses después; una cooperativa paga un anticipo al entregar y el resto después.","Harvest date":"Fecha de cosecha","Harvest every (years)":"Cosecha cada (años)","Harvest of {crop}":"Cosecha de {crop}","Harvesting":"Cosecha","Hay":"Heno","head":"pieza","hectare":"hectárea","Hectares":"Hectáreas","Hectares planted":"Hectáreas sembradas","Help me estimate my harvest":"Ayúdame a estimar mi cosecha","High year":"Año alto","How much to fill in":"Cuánto llenar","How you measure the planting":"Cómo mides la siembra","I used the crop calculator at family.farm. Please verify it with me: are my yields, prices and costs realistic for this crop and where I farm, what have I missed, and what would most improve the net?":"Usé la calculadora de cosecha de family.farm. Por favor revísala conmigo: ¿mis rendimientos, precios y costos son realistas para este cultivo y para donde siembro?, ¿qué se me pasó?, y ¿qué mejoraría más el neto?","I'm using the crop calculator at family.farm and haven't filled it in yet. Ask me what I grow, how much I plant, my yield, what I sell it for and my seeding, cultivating and harvesting costs. Then work out the year's net the way it does: sales (yield x how much is planted x price) less those three costs. Finish with the numbers I should enter at family.farm.":"Estoy usando la calculadora de cosecha de family.farm y todavía no la lleno. Pregúntame qué siembro, cuánto siembro, mi rendimiento, a cuánto lo vendo y mis costos de siembra, cultivo y cosecha. Luego calcula el neto del año como lo hace ella: ventas (rendimiento x lo sembrado x precio) menos esos tres costos. Termina con los números que debo poner en family.farm.","If prices move":"Si los precios cambian","Just what the number needs. Advanced adds how you sell, price swings, a rotation and when you're paid.":"Solo lo que el número necesita. Avanzado agrega cómo vendes, cambios de precio, una rotación y cuándo te pagan.","kg":"kg","Language":"Idioma","last":"el pasado","Last year":"Año pasado","Later":"Después","lb":"lb","Length of a row (ft)":"Largo de una hilera (ft)","Length of a row ({u})":"Largo de una hilera ({u})","Lettuce":"Lechuga","Link copied. Send it to your partner.":"Enlace copiado. Envíaselo a tu pareja.","Low year":"Año bajo","m":"m","Main crop":"Cultivo principal","Measure your planting, set your prices and costs, and see the year's net before a seed goes in the ground, with a low year beside it and the dates the money arrives.":"Mide tu siembra, pon tus precios y costos, y ve el neto del año antes de meter una sola semilla a la tierra, con un año bajo al lado y las fechas en que llega el dinero.","metre of row":"metro de hilera","Metres and hectares":"Metros y hectáreas","Months after harvest":"Meses después de la cosecha","My harvest numbers":"Mis números de la cosecha","My harvest numbers on family.farm:":"Mis números de la cosecha en family.farm:","Net":"Neto","Net for a low year":"Neto en un año bajo","Net for the year":"Neto del año","next":"el próximo","Next year":"Próximo año","Oats":"Avena","Onions":"Cebolla","Open source, from":"Código abierto, de","Open them:":"Ábrelos:","Opened from a shared link. Change anything to keep these numbers in this browser.":"Abierto desde un enlace compartido. Cambia cualquier cosa para guardar estos números en este navegador.","Other years":"Otros años","Our harvest numbers":"Nuestros números de la cosecha","Our harvest numbers on family.farm":"Nuestros números de la cosecha en family.farm","Paid at harvest (%)":"Pagado a la cosecha (%)","Pairs well after {crop}:":"Va bien después de {crop}:","Pairs well:":"Va bien en rotación:","Peanuts":"Cacahuate","Peas":"Chícharo","Peppers":"Chile","Pesos":"Pesos","Potatoes":"Papa","Prices could move ± (%)":"Los precios podrían moverse ± (%)","Pumpkins":"Calabaza de Castilla","Reais":"Reales","Remove the alternate crop":"Quitar el cultivo alterno","Results":"Resultados","Results: put in what actually happened, so the plan has something to stand beside.":"Resultados: pon lo que de verdad pasó, para que lo planeado tenga con qué compararse.","Retail price per {u} ({c})":"Precio al menudeo por {u} ({c})","Retail {n}%":"Menudeo {n}%","Rice":"Arroz","Rotate the ground: grow something else the other year and see both years averaged.":"Rota la tierra: siembra otra cosa el otro año y ve el promedio de los dos años.","Rows":"Hileras","Sales":"Ventas","Sales (average of both years)":"Ventas (promedio de los dos años)","Seeding":"Siembra","Share with partner":"Compartir con mi pareja","Shared.":"Compartido.","Short of the plan":"Abajo de lo planeado","Show the example":"Ver el ejemplo","Sold by":"Se vende por","Sorghum":"Sorgo","Soybeans":"Soya","Squash":"Calabaza","Start with your own farm":"Empieza con tu propio rancho","Strawberries":"Fresa","Sugar beets":"Remolacha azucarera","Sunflowers":"Girasol","t":"t","Tap the year to switch between last, this and next. Forward is the plan, Results is what happened, as in the Magnitude app. Each keeps its own numbers.":"Toca el año para cambiar entre el pasado, este y el próximo. Pronóstico es lo planeado y Resultados es lo que pasó, como en la app de Magnitude. Cada uno guarda sus propios números.","the main crop":"tu cultivo principal","The numbers travel in the link itself and never reach a server, so anyone with the link can see them.":"Los números viajan dentro del mismo enlace y nunca llegan a un servidor, así que cualquiera con el enlace puede verlos.","this":"este","This year":"Este año","Tomatoes":"Jitomate","tree":"árbol","Trees":"Árboles","Units":"Unidades","What did I expect my harvest to bring in":"¿Cuánto esperaba que me dejara mi cosecha","What did I expect my {crop} harvest to bring in":"¿Cuánto esperaba que me dejara mi cosecha de {crop}","What did my harvest bring in":"¿Cuánto me dejó mi cosecha","What did my {crop} harvest bring in":"¿Cuánto me dejó mi cosecha de {crop}","What it works out":"Cómo sale la cuenta","What will my harvest bring in":"¿Cuánto me dejará mi cosecha","What will my {crop} harvest bring in":"¿Cuánto me dejará mi cosecha de {crop}","Wheat":"Trigo","When it pays":"Cuándo paga","When the harvest is paid":"Cuándo se paga la cosecha","When the money arrives":"Cuándo llega el dinero","Where it sells":"Dónde se vende","Wholesale price per {u} ({c})":"Precio al mayoreo por {u} ({c})","Wholesale {n}%":"Mayoreo {n}%","Year":"Año","year?":"año?","Yield per {unit} ({u})":"Rendimiento por {unit} ({u})","Your email":"Tu correo","Your mail app should open with the email ready to send to {to}. If it doesn't, use Share with partner to copy the link.":"Tu app de correo debería abrirse con el correo listo para enviar a {to}. Si no se abre, usa Compartir con mi pareja para copiar el enlace.","Your own numbers, kept in this browser.":"Tus propios números, guardados en este navegador.","Your planting":"Tu siembra","{label}, {y}, net {v}":"{label}, {y}, neto {v}","{n} month after harvest":"{n} mes después de la cosecha","{n} months after harvest":"{n} meses después de la cosecha","{year} year, {n}. Switch year":"{year} año, {n}. Cambiar de año","© 2026 · Made by":"© 2026 · Hecho por","this year":"este año","next year":"el próximo año","last year":"el año pasado","{year}, {n}. Switch year":"{year}, {n}. Cambiar de año","Open source":"Código abierto","Apache 2.0 license":"Licencia Apache 2.0","Send us feedback":"Envíanos tus comentarios","family.farm feedback":"Comentarios sobre family.farm","What would make this more useful? What's wrong or missing?":"¿Qué haría esto más útil? ¿Qué está mal o qué falta?","Send":"Enviar","Your mail app should open with your message.":"Tu app de correo debería abrirse con tu mensaje.","Email me when you build my request":"Avísame por correo cuando lo hagan","Please email me when you build this.":"Por favor, avísenme por correo cuando lo hagan.","Pick your crop":"Elige tu cultivo","Change the crop":"Cambiar el cultivo","Coffee":"Café","Olives":"Aceitunas","Grapes":"Uvas","Avocados":"Aguacate","Apples":"Manzana","Oranges":"Naranja","Lemons":"Limón","Mangoes":"Mango","Bananas":"Plátano","Blueberries":"Arándano","Other":"Otro","More":"Más","Fewer":"Menos","Christmas trees":"Árboles de Navidad","More crops":"Más cultivos","Fewer crops":"Menos cultivos","Change":"Cambiar","Clear":"Borrar","United States":"Estados Unidos","Mexico":"México","Brazil":"Brasil","Spain":"España","Region and currency":"Región y moneda","Search crops":"Buscar cultivos","Use “{q}”":"Usar «{q}»","Yes":"Sí","Share your crop":"Comparte tu cultivo","Link copied":"Enlace copiado","Clear search":"Borrar búsqueda","Demo":"Ejemplo","Demo: {d}.":"Ejemplo: {d}.","Opted out: nothing is sent from this browser.":"Desactivado: no se envía nada desde este navegador.","Free, with no sign-up. Your numbers are saved anonymously, with no name or email, to improve farm averages.":"Gratis y sin registro. Tus números se guardan de forma anónima, sin nombre ni correo, para mejorar los promedios del campo.","Opt out of anonymous data":"No compartir datos anónimos","{c} per {u}":"{c} por {u}","{c} total":"{c} en total","Works with":"Funciona con","Show the Magnitude app":"Mostrar la app de Magnitude","Excel file":"Archivo de Excel","Sending…":"Enviando…","Sent to {to}. Check your inbox.":"Enviado a {to}. Revisa tu bandeja de entrada.","Too many emails for now. Try again in an hour.":"Demasiados correos por ahora. Inténtalo de nuevo en una hora.","Check the email address.":"Revisa la dirección de correo.","Everything stays in this browser unless you email it to yourself.":"Todo se queda en este navegador, salvo que te lo envíes por correo.","{n} acres of {crop}":"{n} acres de {crop}","{n} hectares of {crop}":"{n} hectáreas de {crop}","{n} {crop}":"{n} {crop}"},"es-ES":{"100 hectares of soybeans":"100 hectáreas de soja","120 acres rotating corn and soybeans":"120 acres en rotación de maíz y soja","20 hectares of irrigated corn":"20 hectáreas de maíz de regadío","50 hectares of wheat":"50 hectáreas de trigo","A Christmas tree pays once in about seven years and an apple orchard every year. Each harvest is spread over its years, so every figure here is one year's.":"Un árbol de Navidad da dinero una vez cada siete años más o menos, y un manzanar cada año. Cada cosecha se reparte entre sus años, así que cada cifra de aquí es la de un año.","acre":"acre","Acres":"Acres","Acres planted":"Acres plantados","Add a yield and a price to see the payments.":"Añade un rendimiento y un precio para ver los pagos.","Advance at harvest":"Anticipo a la cosecha","Advance, then the rest":"Anticipo y luego el resto","Advanced":"Avanzado","Ahead of the plan":"Por encima del plan","Alfalfa":"Alfalfa","Alternate crop":"Cultivo alterno","Alternate-year crop":"Cultivo de año alterno","Ask my agent":"Preguntar a mi agente","Ask my agent to try it":"Pedir a mi agente que lo pruebe","Ask my agent to verify":"Pedir a mi agente que lo compruebe","Ask your agent about this estimate":"Pregunta a tu agente por esta estimación","Ask your agent to try it":"Pide a tu agente que lo pruebe","Ask your agent to verify this estimate":"Pide a tu agente que compruebe esta estimación","At harvest":"A la cosecha","Average both years, so the rotation reads as the steady income it is":"Promediar los dos años, para que la rotación se vea como el ingreso estable que es","Balance, {n} month later":"Resto, {n} mes después","Balance, {n} months later":"Resto, {n} meses después","Barley":"Cebada","Beans":"Judías","bushel":"bushel","Canola":"Colza","Carrots":"Zanahorias","Close":"Cerrar","Clover":"Trébol","Copy":"Copiar","Copy this into your AI. It holds your numbers, so it can check them with you. Nothing is sent: you paste it yourself.":"Copia esto en tu IA. Lleva tus números, así que puede revisarlos contigo. No se envía nada: lo pegas tú.","Copy this link and send it:":"Copia este enlace y envíalo:","Corn":"Maíz","Costs are per acre":"Los costes son por acre","Costs are per {u}":"Los costes son por {u}","Costs fall every year, harvest or not, so a low price year can lose money. The calculator says so when it does.":"Los costes llegan cada año, haya cosecha o no, así que un año de precios bajos puede dar pérdidas. La calculadora te avisa cuando pasa.","Costs for the year":"Costes del año","Cotton":"Algodón","Count the low year":"Contar con el año malo","crate":"caja","Crop":"Cultivo","Crop calculator":"Calculadora de cosechas","Cultivating":"Labores","Currency":"Moneda","Dollars":"Dólares","Easy":"Fácil","Email myself":"Enviármelo por correo","Email these numbers to myself":"Enviarme estos números por correo","Enter your email":"Escribe tu correo","Euros":"Euros","Everything stays in this browser. Nothing is sent anywhere.":"Todo se queda en este navegador. No se envía nada a ningún sitio.","Expected":"Previsto","Feet and acres":"Pies y acres","Filled with an example: {d}.":"Rellenado con un ejemplo: {d}.","foot of row":"pie de hilera","Forward":"Previsión","Forward (the plan) against Results (what happened)":"Previsión (el plan) frente a Resultados (lo que pasó)","Forward or Results":"Previsión o Resultados","ft":"ft","Garlic":"Ajo","Grain held in the bin sells months later; a co-op pays an advance at delivery and the balance after.":"El grano guardado en el silo se vende meses después; una cooperativa paga un anticipo en la entrega y el resto después.","Harvest date":"Fecha de cosecha","Harvest every (years)":"Cosecha cada (años)","Harvest of {crop}":"Cosecha de {crop}","Harvesting":"Cosecha","Hay":"Heno","head":"pieza","hectare":"hectárea","Hectares":"Hectáreas","Hectares planted":"Hectáreas plantadas","Help me estimate my harvest":"Ayúdame a estimar mi cosecha","High year":"Año bueno","How much to fill in":"Cuánto rellenar","How you measure the planting":"Cómo mides la plantación","I used the crop calculator at family.farm. Please verify it with me: are my yields, prices and costs realistic for this crop and where I farm, what have I missed, and what would most improve the net?":"He usado la calculadora de cosechas de family.farm. Revísala conmigo, por favor: ¿son realistas mis rendimientos, precios y costes para este cultivo y para la zona donde cultivo, qué se me ha pasado y qué mejoraría más el neto?","I'm using the crop calculator at family.farm and haven't filled it in yet. Ask me what I grow, how much I plant, my yield, what I sell it for and my seeding, cultivating and harvesting costs. Then work out the year's net the way it does: sales (yield x how much is planted x price) less those three costs. Finish with the numbers I should enter at family.farm.":"Estoy usando la calculadora de cosechas de family.farm y aún no la he rellenado. Pregúntame qué cultivo, cuánto planto, mi rendimiento, a cuánto lo vendo y mis costes de siembra, cultivo y cosecha. Luego calcula el neto del año como lo hace ella: ventas (rendimiento x superficie plantada x precio) menos esos tres costes. Termina con los números que debo introducir en family.farm.","If prices move":"Si los precios cambian","Just what the number needs. Advanced adds how you sell, price swings, a rotation and when you're paid.":"Solo lo que hace falta para la cifra. Avanzado añade cómo vendes, los cambios de precio, una rotación y cuándo cobras.","kg":"kg","Language":"Idioma","last":"el pasado","Last year":"Año pasado","Later":"Después","lb":"lb","Length of a row (ft)":"Largo de una hilera (ft)","Length of a row ({u})":"Largo de una hilera ({u})","Lettuce":"Lechuga","Link copied. Send it to your partner.":"Enlace copiado. Envíaselo a tu pareja.","Low year":"Año malo","m":"m","Main crop":"Cultivo principal","Measure your planting, set your prices and costs, and see the year's net before a seed goes in the ground, with a low year beside it and the dates the money arrives.":"Mide tu plantación, pon tus precios y costes, y mira el neto del año antes de sembrar una sola semilla, con un año malo al lado y las fechas en que llega el dinero.","metre of row":"metro de hilera","Metres and hectares":"Metros y hectáreas","Months after harvest":"Meses después de la cosecha","My harvest numbers":"Mis números de la cosecha","My harvest numbers on family.farm:":"Mis números de la cosecha en family.farm:","Net":"Neto","Net for a low year":"Neto en un año malo","Net for the year":"Neto del año","next":"el próximo","Next year":"Próximo año","Oats":"Avena","Onions":"Cebollas","Open source, from":"Código abierto, de","Open them:":"Ábrelos:","Opened from a shared link. Change anything to keep these numbers in this browser.":"Abierto desde un enlace compartido. Cambia cualquier cosa para guardar estos números en este navegador.","Other years":"Otros años","Our harvest numbers":"Nuestros números de la cosecha","Our harvest numbers on family.farm":"Nuestros números de la cosecha en family.farm","Paid at harvest (%)":"Pagado a la cosecha (%)","Pairs well after {crop}:":"Va bien después de {crop}:","Pairs well:":"Va bien:","Peanuts":"Cacahuetes","Peas":"Guisantes","Peppers":"Pimientos","Pesos":"Pesos","Potatoes":"Patatas","Prices could move ± (%)":"Los precios podrían variar ± (%)","Pumpkins":"Calabazas","Reais":"Reales","Remove the alternate crop":"Quitar el cultivo alterno","Results":"Resultados","Results: put in what actually happened, so the plan has something to stand beside.":"Resultados: pon lo que pasó de verdad, para que el plan tenga algo con lo que compararse.","Retail price per {u} ({c})":"Precio minorista por {u} ({c})","Retail {n}%":"Minorista {n} %","Rice":"Arroz","Rotate the ground: grow something else the other year and see both years averaged.":"Rota la tierra: cultiva otra cosa el otro año y mira el promedio de los dos años.","Rows":"Hileras","Sales":"Ventas","Sales (average of both years)":"Ventas (promedio de los dos años)","Seeding":"Siembra","Share with partner":"Compartir con tu pareja","Shared.":"Compartido.","Short of the plan":"Por debajo del plan","Show the example":"Ver el ejemplo","Sold by":"Se vende por","Sorghum":"Sorgo","Soybeans":"Soja","Squash":"Calabacines","Start with your own farm":"Empieza con tu propia finca","Strawberries":"Fresas","Sugar beets":"Remolacha azucarera","Sunflowers":"Girasol","t":"t","Tap the year to switch between last, this and next. Forward is the plan, Results is what happened, as in the Magnitude app. Each keeps its own numbers.":"Toca el año para cambiar entre el pasado, este y el próximo. Previsión es el plan y Resultados es lo que pasó, como en la app de Magnitude. Cada uno guarda sus propios números.","the main crop":"el cultivo principal","The numbers travel in the link itself and never reach a server, so anyone with the link can see them.":"Los números van dentro del propio enlace y nunca llegan a un servidor, así que cualquiera que tenga el enlace puede verlos.","this":"este","This year":"Este año","Tomatoes":"Tomates","tree":"árbol","Trees":"Árboles","Units":"Unidades","What did I expect my harvest to bring in":"¿Cuánto esperaba que me diera mi cosecha","What did I expect my {crop} harvest to bring in":"¿Cuánto esperaba que me diera mi cosecha de {crop}","What did my harvest bring in":"¿Cuánto me dio mi cosecha","What did my {crop} harvest bring in":"¿Cuánto me dio mi cosecha de {crop}","What it works out":"Lo que sale","What will my harvest bring in":"¿Cuánto me dará mi cosecha","What will my {crop} harvest bring in":"¿Cuánto me dará mi cosecha de {crop}","Wheat":"Trigo","When it pays":"Cuándo se cobra","When the harvest is paid":"Cuándo se cobra la cosecha","When the money arrives":"Cuándo llega el dinero","Where it sells":"Dónde se vende","Wholesale price per {u} ({c})":"Precio mayorista por {u} ({c})","Wholesale {n}%":"Mayorista {n} %","Year":"Año","year?":"año?","Yield per {unit} ({u})":"Rendimiento por {unit} ({u})","Your email":"Tu correo","Your mail app should open with the email ready to send to {to}. If it doesn't, use Share with partner to copy the link.":"Tu app de correo debería abrirse con el mensaje listo para enviar a {to}. Si no se abre, usa Compartir con tu pareja para copiar el enlace.","Your own numbers, kept in this browser.":"Tus propios números, guardados en este navegador.","Your planting":"Tu plantación","{label}, {y}, net {v}":"{label}, {y}, neto {v}","{n} month after harvest":"{n} mes después de la cosecha","{n} months after harvest":"{n} meses después de la cosecha","{year} year, {n}. Switch year":"{year} año, {n}. Cambiar de año","© 2026 · Made by":"© 2026 · Hecho por","this year":"este año","next year":"el próximo año","last year":"el año pasado","{year}, {n}. Switch year":"{year}, {n}. Cambiar de año","Open source":"Código abierto","Apache 2.0 license":"Licencia Apache 2.0","Send us feedback":"Envíanos tus comentarios","family.farm feedback":"Comentarios sobre family.farm","What would make this more useful? What's wrong or missing?":"¿Qué haría esto más útil? ¿Qué está mal o qué falta?","Send":"Enviar","Your mail app should open with your message.":"Tu app de correo debería abrirse con tu mensaje.","Email me when you build my request":"Avisadme por correo cuando lo hagáis","Please email me when you build this.":"Por favor, avisadme por correo cuando lo hagáis.","Pick your crop":"Elige tu cultivo","Change the crop":"Cambiar el cultivo","Coffee":"Café","Olives":"Aceitunas","Grapes":"Uvas","Avocados":"Aguacates","Apples":"Manzanas","Oranges":"Naranjas","Lemons":"Limones","Mangoes":"Mangos","Bananas":"Plátanos","Blueberries":"Arándanos","Other":"Otro","More":"Más","Fewer":"Menos","Christmas trees":"Árboles de Navidad","More crops":"Más cultivos","Fewer crops":"Menos cultivos","Change":"Cambiar","Clear":"Borrar","United States":"Estados Unidos","Mexico":"México","Brazil":"Brasil","Spain":"España","Region and currency":"Región y moneda","Search crops":"Buscar cultivos","Use “{q}”":"Usar «{q}»","Yes":"Sí","Share your crop":"Comparte tu cultivo","Link copied":"Enlace copiado","Clear search":"Borrar búsqueda","Demo":"Ejemplo","Demo: {d}.":"Ejemplo: {d}.","Opted out: nothing is sent from this browser.":"Desactivado: no se envía nada desde este navegador.","Free, with no sign-up. Your numbers are saved anonymously, with no name or email, to improve farm averages.":"Gratis y sin registro. Tus números se guardan de forma anónima, sin nombre ni correo, para mejorar los promedios del campo.","Opt out of anonymous data":"No compartir datos anónimos","{c} per {u}":"{c} por {u}","{c} total":"{c} en total","Works with":"Funciona con","Show the Magnitude app":"Mostrar la app de Magnitude","Excel file":"Archivo de Excel","Sending…":"Enviando…","Sent to {to}. Check your inbox.":"Enviado a {to}. Revisa tu bandeja de entrada.","Too many emails for now. Try again in an hour.":"Demasiados correos por ahora. Inténtalo de nuevo dentro de una hora.","Check the email address.":"Revisa la dirección de correo.","Everything stays in this browser unless you email it to yourself.":"Todo se queda en este navegador, salvo que te lo envíes por correo.","{n} acres of {crop}":"{n} acres de {crop}","{n} hectares of {crop}":"{n} hectáreas de {crop}","{n} {crop}":"{n} {crop}"},"pt-BR":{"100 hectares of soybeans":"100 hectares de soja","120 acres rotating corn and soybeans":"120 acres em rotação de milho e soja","20 hectares of irrigated corn":"20 hectares de milho irrigado","50 hectares of wheat":"50 hectares de trigo","A Christmas tree pays once in about seven years and an apple orchard every year. Each harvest is spread over its years, so every figure here is one year's.":"Um pinheiro de Natal paga uma vez a cada sete anos, mais ou menos, e um pomar de maçã paga todo ano. Cada colheita é dividida pelos anos dela, então cada número aqui é de um ano.","acre":"acre","Acres":"Acres","Acres planted":"Acres plantados","Add a yield and a price to see the payments.":"Coloque um rendimento e um preço para ver os pagamentos.","Advance at harvest":"Adiantamento na colheita","Advance, then the rest":"Adiantamento e depois o resto","Advanced":"Avançado","Ahead of the plan":"Acima do previsto","Alfalfa":"Alfafa","Alternate crop":"Cultura alternada","Alternate-year crop":"Cultura do outro ano","Ask my agent":"Perguntar ao meu agente","Ask my agent to try it":"Pedir ao meu agente para testar","Ask my agent to verify":"Pedir ao meu agente para conferir","Ask your agent about this estimate":"Pergunte ao seu agente sobre esta estimativa","Ask your agent to try it":"Peça ao seu agente para testar","Ask your agent to verify this estimate":"Peça ao seu agente para conferir esta estimativa","At harvest":"Na colheita","Average both years, so the rotation reads as the steady income it is":"Fazer a média dos dois anos, para a rotação aparecer como a renda estável que ela é","Balance, {n} month later":"Saldo, {n} mês depois","Balance, {n} months later":"Saldo, {n} meses depois","Barley":"Cevada","Beans":"Feijão","bushel":"bushel","Canola":"Canola","Carrots":"Cenoura","Close":"Fechar","Clover":"Trevo","Copy":"Copiar","Copy this into your AI. It holds your numbers, so it can check them with you. Nothing is sent: you paste it yourself.":"Copie isto na sua IA. Os seus números vão junto, então ela pode conferir com você. Nada é enviado: você mesmo cola.","Copy this link and send it:":"Copie este link e envie:","Corn":"Milho","Costs are per acre":"Os custos são por acre","Costs are per {u}":"Os custos são por {u}","Costs fall every year, harvest or not, so a low price year can lose money. The calculator says so when it does.":"Os custos vêm todo ano, com colheita ou sem, então um ano de preço baixo pode dar prejuízo. A calculadora avisa quando isso acontece.","Costs for the year":"Custos do ano","Cotton":"Algodão","Count the low year":"Contar o ano ruim","crate":"caixa","Crop":"Cultura","Crop calculator":"Calculadora de safra","Cultivating":"Cultivo","Currency":"Moeda","Dollars":"Dólares","Easy":"Fácil","Email myself":"Enviar para o meu e-mail","Email these numbers to myself":"Enviar estes números para o meu e-mail","Enter your email":"Digite o seu e-mail","Euros":"Euros","Everything stays in this browser. Nothing is sent anywhere.":"Tudo fica neste navegador. Nada é enviado para lugar nenhum.","Expected":"Previsto","Feet and acres":"Pés e acres","Filled with an example: {d}.":"Preenchido com um exemplo: {d}.","foot of row":"pé de fileira","Forward":"Previsão","Forward (the plan) against Results (what happened)":"Previsão (o plano) comparada com Resultados (o que aconteceu)","Forward or Results":"Previsão ou Resultados","ft":"ft","Garlic":"Alho","Grain held in the bin sells months later; a co-op pays an advance at delivery and the balance after.":"Grão guardado no silo é vendido meses depois; uma cooperativa paga um adiantamento na entrega e o saldo depois.","Harvest date":"Data da colheita","Harvest every (years)":"Colheita a cada (anos)","Harvest of {crop}":"Colheita de {crop}","Harvesting":"Colheita","Hay":"Feno","head":"cabeça","hectare":"hectare","Hectares":"Hectares","Hectares planted":"Hectares plantados","Help me estimate my harvest":"Me ajude a estimar a minha colheita","High year":"Ano bom","How much to fill in":"Quanto preencher","How you measure the planting":"Como você mede o plantio","I used the crop calculator at family.farm. Please verify it with me: are my yields, prices and costs realistic for this crop and where I farm, what have I missed, and what would most improve the net?":"Usei a calculadora de safra do family.farm. Confira comigo, por favor: os meus rendimentos, preços e custos são realistas para esta cultura e para a região onde eu planto? O que eu deixei de fora? E o que mais melhoraria o líquido?","I'm using the crop calculator at family.farm and haven't filled it in yet. Ask me what I grow, how much I plant, my yield, what I sell it for and my seeding, cultivating and harvesting costs. Then work out the year's net the way it does: sales (yield x how much is planted x price) less those three costs. Finish with the numbers I should enter at family.farm.":"Estou usando a calculadora de safra do family.farm e ainda não preenchi nada. Me pergunte o que eu planto, quanto eu planto, o meu rendimento, por quanto eu vendo e os meus custos de semeadura, cultivo e colheita. Depois calcule o líquido do ano do mesmo jeito que ela calcula: vendas (rendimento x quanto está plantado x preço) menos esses três custos. No fim, me diga os números que eu devo colocar no family.farm.","If prices move":"Se os preços mudarem","Just what the number needs. Advanced adds how you sell, price swings, a rotation and when you're paid.":"Só o que o número precisa. O Avançado acrescenta como você vende, a variação de preço, uma rotação e quando você recebe.","kg":"kg","Language":"Idioma","last":"no último","Last year":"Ano passado","Later":"Mais tarde","lb":"lb","Length of a row (ft)":"Comprimento da fileira (ft)","Length of a row ({u})":"Comprimento da fileira ({u})","Lettuce":"Alface","Link copied. Send it to your partner.":"Link copiado. Envie para o seu parceiro ou parceira.","Low year":"Ano ruim","m":"m","Main crop":"Cultura principal","Measure your planting, set your prices and costs, and see the year's net before a seed goes in the ground, with a low year beside it and the dates the money arrives.":"Meça o seu plantio, coloque os seus preços e custos e veja o líquido do ano antes de a semente ir para a terra, com um ano ruim ao lado e as datas em que o dinheiro chega.","metre of row":"metro de fileira","Metres and hectares":"Metros e hectares","Months after harvest":"Meses após a colheita","My harvest numbers":"Os números da minha colheita","My harvest numbers on family.farm:":"Os números da minha colheita no family.farm:","Net":"Líquido","Net for a low year":"Líquido em um ano ruim","Net for the year":"Líquido do ano","next":"no próximo","Next year":"Próximo ano","Oats":"Aveia","Onions":"Cebola","Open source, from":"Código aberto, do","Open them:":"Abra aqui:","Opened from a shared link. Change anything to keep these numbers in this browser.":"Aberto de um link compartilhado. Mude qualquer coisa para guardar estes números neste navegador.","Other years":"Outros anos","Our harvest numbers":"Os números da nossa colheita","Our harvest numbers on family.farm":"Os números da nossa colheita no family.farm","Paid at harvest (%)":"Pago na colheita (%)","Pairs well after {crop}:":"Vai bem depois de {crop}:","Pairs well:":"Vai bem:","Peanuts":"Amendoim","Peas":"Ervilha","Peppers":"Pimentão","Pesos":"Pesos","Potatoes":"Batata","Prices could move ± (%)":"Os preços podem variar ± (%)","Pumpkins":"Abóbora","Reais":"Reais","Remove the alternate crop":"Tirar a cultura alternada","Results":"Resultados","Results: put in what actually happened, so the plan has something to stand beside.":"Resultados: coloque o que aconteceu de verdade, para o plano ter com o que se comparar.","Retail price per {u} ({c})":"Preço no varejo por {u} ({c})","Retail {n}%":"Varejo {n}%","Rice":"Arroz","Rotate the ground: grow something else the other year and see both years averaged.":"Faça rotação: plante outra coisa no outro ano e veja a média dos dois anos.","Rows":"Fileiras","Sales":"Vendas","Sales (average of both years)":"Vendas (média dos dois anos)","Seeding":"Semeadura","Share with partner":"Compartilhar com parceiro(a)","Shared.":"Compartilhado.","Short of the plan":"Abaixo do previsto","Show the example":"Mostrar o exemplo","Sold by":"Vendido por","Sorghum":"Sorgo","Soybeans":"Soja","Squash":"Abobrinha","Start with your own farm":"Comece com a sua própria lavoura","Strawberries":"Morango","Sugar beets":"Beterraba açucareira","Sunflowers":"Girassol","t":"t","Tap the year to switch between last, this and next. Forward is the plan, Results is what happened, as in the Magnitude app. Each keeps its own numbers.":"Toque no ano para trocar entre o passado, este e o próximo. Previsão é o plano, Resultados é o que aconteceu, como no app Magnitude. Cada um guarda os seus próprios números.","the main crop":"a cultura principal","The numbers travel in the link itself and never reach a server, so anyone with the link can see them.":"Os números vão dentro do próprio link e nunca chegam a um servidor, então qualquer pessoa com o link pode vê-los.","this":"este","This year":"Este ano","Tomatoes":"Tomate","tree":"árvore","Trees":"Árvores","Units":"Unidades","What did I expect my harvest to bring in":"Quanto eu esperava que a minha colheita rendesse","What did I expect my {crop} harvest to bring in":"Quanto eu esperava que a minha colheita de {crop} rendesse","What did my harvest bring in":"Quanto rendeu a minha colheita","What did my {crop} harvest bring in":"Quanto rendeu a minha colheita de {crop}","What it works out":"O que dá","What will my harvest bring in":"Quanto a minha colheita vai render","What will my {crop} harvest bring in":"Quanto a minha colheita de {crop} vai render","Wheat":"Trigo","When it pays":"Quando paga","When the harvest is paid":"Quando a colheita é paga","When the money arrives":"Quando o dinheiro chega","Where it sells":"Onde é vendido","Wholesale price per {u} ({c})":"Preço no atacado por {u} ({c})","Wholesale {n}%":"Atacado {n}%","Year":"Ano","year?":"ano?","Yield per {unit} ({u})":"Rendimento por {unit} ({u})","Your email":"O seu e-mail","Your mail app should open with the email ready to send to {to}. If it doesn't, use Share with partner to copy the link.":"O seu app de e-mail deve abrir com a mensagem pronta para enviar para {to}. Se não abrir, use Compartilhar com parceiro(a) para copiar o link.","Your own numbers, kept in this browser.":"Os seus próprios números, guardados neste navegador.","Your planting":"O seu plantio","{label}, {y}, net {v}":"{label}, {y}, líquido {v}","{n} month after harvest":"{n} mês após a colheita","{n} months after harvest":"{n} meses após a colheita","{year} year, {n}. Switch year":"{year} ano, {n}. Trocar o ano","© 2026 · Made by":"© 2026 · Feito pela","this year":"este ano","next year":"no próximo ano","last year":"no ano passado","{year}, {n}. Switch year":"{year}, {n}. Trocar o ano","Open source":"Código aberto","Apache 2.0 license":"Licença Apache 2.0","Send us feedback":"Envie sua opinião","family.farm feedback":"Opinião sobre o family.farm","What would make this more useful? What's wrong or missing?":"O que deixaria isto mais útil? O que está errado ou faltando?","Send":"Enviar","Your mail app should open with your message.":"Seu app de e-mail deve abrir com sua mensagem.","Email me when you build my request":"Me avise por e-mail quando fizerem o que pedi","Please email me when you build this.":"Por favor, me avisem por e-mail quando fizerem isso.","Pick your crop":"Escolha sua cultura","Change the crop":"Trocar a cultura","Coffee":"Café","Avocados":"Abacate","Olives":"Azeitonas","Grapes":"Uvas","Apples":"Maçã","Oranges":"Laranja","Lemons":"Limão","Mangoes":"Manga","Bananas":"Banana","Blueberries":"Mirtilo","Other":"Outra","More":"Mais","Fewer":"Menos","Christmas trees":"Árvores de Natal","More crops":"Mais culturas","Fewer crops":"Menos culturas","Change":"Trocar","Clear":"Limpar","United States":"Estados Unidos","Mexico":"México","Brazil":"Brasil","Spain":"Espanha","Region and currency":"Região e moeda","Search crops":"Buscar culturas","Use “{q}”":"Usar “{q}”","Yes":"Sim","Share your crop":"Compartilhe sua cultura","Link copied":"Link copiado","Clear search":"Limpar busca","Demo":"Exemplo","Demo: {d}.":"Exemplo: {d}.","Opted out: nothing is sent from this browser.":"Desativado: nada é enviado deste navegador.","Free, with no sign-up. Your numbers are saved anonymously, with no name or email, to improve farm averages.":"Grátis e sem cadastro. Seus números são salvos de forma anônima, sem nome nem e-mail, para melhorar as médias do campo.","Opt out of anonymous data":"Não compartilhar dados anônimos","{c} per {u}":"{c} por {u}","{c} total":"{c} no total","Works with":"Funciona com","Show the Magnitude app":"Mostrar o app da Magnitude","Excel file":"Arquivo do Excel","Sending…":"Enviando…","Sent to {to}. Check your inbox.":"Enviado para {to}. Confira sua caixa de entrada.","Too many emails for now. Try again in an hour.":"Muitos e-mails por enquanto. Tente de novo em uma hora.","Check the email address.":"Confira o endereço de e-mail.","Everything stays in this browser unless you email it to yourself.":"Tudo fica neste navegador, a menos que você envie para o seu e-mail.","{n} acres of {crop}":"{n} acres de {crop}","{n} hectares of {crop}":"{n} hectares de {crop}","{n} {crop}":"{n} {crop}"},"en":{"Coffee":"Coffee beans"}};
+</script>
+<script>
+(function(){
+/* Languages and currencies for the four launch countries (Erik, 2026-11-05): the US, Mexico, Brazil
+   and Spain, as MagnitudeApp's TaxCountry. Strings are keyed by their English; FF_I18N[lang] holds the
+   rest. Currency names, symbols and separators follow the app's RecordCurrency. */
+var I18N=window.FF_I18N||{};
+var LANGS=[["en","English"],["es-MX","Español (México)"],["es-ES","Español (España)"],["pt-BR","Português (Brasil)"]];
+var CURS={USD:{name:"Dollars",sym:"$",comma:false},MXN:{name:"Pesos",sym:"MX$",comma:false},BRL:{name:"Reais",sym:"R$ ",comma:true},EUR:{name:"Euros",sym:"€",comma:true}};
+function pickLang(){var l=(navigator.language||"en").toLowerCase();return /^pt/.test(l)?"pt-BR":l==="es-es"?"es-ES":/^es/.test(l)?"es-MX":"en"}
+/* The country, read in this browser only, never sent and never stored (Erik, 2026-11-05: "infer the crops
+   by geographical region or timezone ... if this is non invasive and allowed without tracking"). The
+   timezone first, then the language's region. It sets the default currency, and through it the crops. */
+function tzCountry(){var z="";try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}
+ if(/^America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Ciudad_Juarez|Hermosillo|Mazatlan|Bahia_Banderas|Matamoros|Ojinaga|Tijuana)$/.test(z))return "MX";
+ if(/^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Maceio|Belem|Araguaina|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Eirunepe|Santarem|Noronha)$/.test(z))return "BR";
+ if(/^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta)$/.test(z))return "ES";
+ if(/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Juneau|Sitka|Nome|Adak|Menominee|Metlakatla|Yakutat|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu)$/.test(z))return "US";
+ return ""}
+function langCountry(){var m=(navigator.language||"").toUpperCase().match(/-(US|MX|BR|ES)$/);return m?m[1]:""}
+var CUR_OF={US:"USD",MX:"MXN",BR:"BRL",ES:"EUR"},COUNTRY_OF={USD:"US",MXN:"MX",BRL:"BR",EUR:"ES"};
+function pickCur(){var c=tzCountry()||langCountry();if(c)return CUR_OF[c];var l=(navigator.language||"").toLowerCase();return /^es/.test(l)?"MXN":/^pt/.test(l)?"BRL":"USD"}
+var lang=pickLang(),cur=pickCur();
+try{lang=localStorage.getItem("familyfarm:lang")||lang;cur=localStorage.getItem("familyfarm:currency")||cur}catch(e){}
+if(!CURS[cur])cur="USD";if(!LANGS.some(function(x){return x[0]===lang}))lang="en";
+function T(k,v){var d=I18N[lang],t=(d&&d[k])||k;if(v)t=t.replace(/\{(\w+)\}/g,function(m,n){return n in v?v[n]:m});return t}
+window.ffT=T;
+function sym(){return CURS[cur].sym.trim()}
+var COSTS=["Seeding","Cultivating","Harvesting"];
+var UNITS={pound:"lb",kilogram:"kg",tonne:"t",bushel:"bushel",crate:"crate",head:"head",tree:"tree"};
+function U(u){return T(UNITS[u]||u)}
+/* Coffee is a drawn bean: Unicode has no coffee-bean emoji, and the cup read as a drink (Erik, 2026-11-05).
+   Every crop the grid knows: [name, emoji, 1 grain / 0 produce / 2 counted by the tree]. */
+var ALL=[["Corn","🌽",1],["Soybeans","🫛",1],["Wheat","🌾",1],["Beans","🫘",1],["Tomatoes","🍅",0],["Potatoes","🥔",0],["Coffee","<svg viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" aria-hidden=\"true\"><g transform=\"rotate(35 12 12)\"><ellipse cx=\"12\" cy=\"12\" rx=\"7\" ry=\"10\" fill=\"#7a4a2b\"/><ellipse cx=\"10\" cy=\"9\" rx=\"2.5\" ry=\"4\" fill=\"#9a6440\" opacity=\".6\"/><path d=\"M12 2.5c-2.6 3.2 2.6 6.3 0 9.5s2.6 6.3 0 9.5\" stroke=\"#3d2214\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\"/></g></svg>",0],["Avocados","🥑",0],["Olives","🫒",0],["Grapes","🍇",0],["Strawberries","🍓",0],["Peppers","🌶️",0],["Rice","🍚",1],["Apples","🍎",0],["Oranges","🍊",0],["Lemons","🍋",0],["Mangoes","🥭",0],["Bananas","🍌",0],["Lettuce","🥬",0],["Onions","🧅",0],["Garlic","🧄",0],["Carrots","🥕",0],["Pumpkins","🎃",0],["Peanuts","🥜",1],["Sunflowers","🌻",1],["Blueberries","🫐",0],["Christmas trees","🎄",2]];
+/* The twelve each country sees first, by what's widely grown there. A first cut, to be checked against
+   RetrieveResearch's crop canon (RET-146). The rest sit behind More. */
+var TOP={US:["Corn","Soybeans","Wheat","Potatoes","Tomatoes","Apples","Grapes","Strawberries","Oranges","Peanuts","Beans","Lettuce"],
+ MX:["Corn","Beans","Avocados","Tomatoes","Peppers","Lemons","Mangoes","Oranges","Strawberries","Coffee","Wheat","Bananas"],
+ BR:["Soybeans","Corn","Coffee","Oranges","Beans","Rice","Bananas","Potatoes","Tomatoes","Mangoes","Peanuts","Grapes"],
+ ES:["Olives","Grapes","Wheat","Oranges","Lemons","Tomatoes","Peppers","Strawberries","Potatoes","Sunflowers","Corn","Rice"]};
+var ALIAS={Corn:["maize","elote","milho"],Soybeans:["soy","soya","soja"],Beans:["frijol","frijoles","feijao","bean"],Peppers:["chile","chili","chilli","pimiento","pimentao"],Lemons:["lime","limes","limon","limao"],Avocados:["avocado","aguacate","abacate","palta"],Tomatoes:["tomato","jitomate","tomate"],Potatoes:["potato","papa","patata","batata"],Peanuts:["peanut","cacahuate","cacahuete","mani","amendoim"],Strawberries:["strawberry","fresa","morango"],Mangoes:["mango","manga"],Bananas:["banana","platano"],Grapes:["grape","uva","vid"],Olives:["olive","aceituna","oliva","azeitona"],Apples:["apple","manzana","maca"],Oranges:["orange","naranja","laranja"],Coffee:["cafe"],Rice:["arroz"],Wheat:["trigo"],"Christmas trees":["christmas tree","pino","pine","fir"]};
+var CROPS=[],MORE=[];
+function setCrops(){var top=TOP[COUNTRY_OF[cur]]||TOP.US;CROPS=top.map(function(n){return ALL.filter(function(c){return c[0]===n})[0]});MORE=ALL.filter(function(c){return top.indexOf(c[0])<0})}
+setCrops();
+var moreOpen=false,gridOpen=false,chosenKey=null;
+var PAIRS={corn:["soybeans","alfalfa","wheat"],soybeans:["corn","wheat","sorghum"],wheat:["soybeans","clover","canola"],barley:["soybeans","peas","clover"],oats:["clover","alfalfa","soybeans"],rice:["soybeans","wheat"],cotton:["peanuts","corn","soybeans"],peanuts:["cotton","corn","sorghum"],sorghum:["soybeans","wheat","peanuts"],canola:["wheat","barley","peas"],alfalfa:["corn","wheat"],hay:["corn","wheat","oats"],tomatoes:["beans","lettuce","garlic"],peppers:["beans","lettuce","garlic"],potatoes:["beans","peas","oats"],strawberries:["garlic","beans","oats"],lettuce:["tomatoes","beans","squash"],squash:["beans","garlic","lettuce"],pumpkins:["beans","garlic","wheat"],garlic:["beans","squash","lettuce"],onions:["beans","lettuce","squash"],carrots:["peas","lettuce","garlic"],beans:["corn","tomatoes","squash"],peas:["corn","potatoes","squash"],sunflowers:["soybeans","wheat"],"sugar beets":["wheat","barley","beans"]};
+function crop(name,unit){return {name:name||"",unit:unit||"pound",yieldPerUnit:0,wholesaleShare:100,wholesalePrice:0,retailPrice:0,priceSwing:0,costs:{}}}
+/* The demo is a farm of the crop picked, in the person's units and currency; corn when none is picked
+   (Erik, 2026-11-06: "tailor the demo to whatever crop they pick", "corn is fallback"). Round, plausible
+   figures per hectare in US dollars, converted at round rates; labelled as a demo, not market data.
+   Each row: unit ("t" tonnes, "kg", "tree"), yield per hectare, dollars per tonne or kg, then seeding,
+   cultivating and harvesting costs per hectare, and the harvest month (northern hemisphere). */
+var DEMO={Corn:["t",11,175,300,650,220,10],Soybeans:["t",3.5,400,150,300,100,10],Wheat:["t",4,220,120,250,90,7],
+ Beans:["t",2,900,200,350,150,9],Rice:["t",7,300,250,700,250,9],Peanuts:["t",4.5,550,300,700,300,10],Sunflowers:["t",2,450,100,250,90,9],
+ Tomatoes:["kg",60000,.45,2500,6000,4000,8],Potatoes:["kg",45000,.2,2000,2500,1500,9],Avocados:["kg",10000,2,300,4000,1500,3],
+ Olives:["kg",4000,.9,100,1200,600,11],Grapes:["kg",10000,.8,200,3500,1200,9],Strawberries:["kg",40000,2,10000,15000,20000,5],
+ Peppers:["kg",30000,.9,2500,6000,3500,8],Apples:["kg",40000,.45,500,6000,4000,9],Oranges:["kg",30000,.25,300,2500,1500,1],
+ Lemons:["kg",30000,.4,300,2500,1500,12],Mangoes:["kg",12000,.7,200,2000,1200,6],Bananas:["kg",35000,.3,500,4000,2000,6],
+ Lettuce:["kg",30000,.6,1500,3500,3000,6],Onions:["kg",45000,.3,1500,3000,2000,8],Garlic:["kg",12000,2.5,5000,5000,3000,7],
+ Carrots:["kg",50000,.3,1500,2500,2000,8],Pumpkins:["kg",25000,.3,500,1500,1000,10],Blueberries:["kg",8000,3.5,1000,8000,7000,7],
+ Coffee:["kg",1500,4,300,2500,1800,6],"Christmas trees":["tree",0,50,.5,2,1,12]};
+/* Pounds in a bushel, for the grains sold by the bushel in the US; the rest sell by the pound there. */
+var BUSHEL={Corn:56,Soybeans:60,Wheat:60,Beans:60};
+var RATE={USD:1,MXN:18,BRL:5.5,EUR:.92};
+function nice(v){if(!(v>0))return 0;var p=Math.pow(10,Math.floor(Math.log(v)/Math.LN10)-1);return Math.round(Math.round(v/p)*p*100)/100}
+function exampleFor(c,key){var y=new Date().getFullYear();
+ function one(name,unit,yieldPer,price,costs){return Object.assign(crop(T(name),unit),{yieldPerUnit:yieldPer,wholesaleShare:100,wholesalePrice:price,retailPrice:0,priceSwing:15,costs:costs})}
+ var base={measure:"area",rows:0,rowLength:0,trees:0,every:1,perUnit:true,alternate:null,averages:false,countLow:false,_t:1};
+ if(!DEMO[key])key="Corn";
+ /* Corn keeps its two worked farms: the US rotation and Mexico's irrigated plot. */
+ if(key==="Corn"&&c==="USD")return Object.assign(base,{units:"us",area:120,
+  main:one("Corn","bushel",180,4.4,{Seeding:120,Cultivating:260,Harvesting:90}),
+  alternate:Object.assign(crop(T("Soybeans"),"bushel"),{yieldPerUnit:55,wholesaleShare:100,wholesalePrice:10.5,retailPrice:0,priceSwing:15,costs:{Seeding:60,Cultivating:150,Harvesting:50}}),
+  averages:true,pay:"split",months:4,harvestShare:60,harvest:y+"-10-15",desc:"120 acres rotating corn and soybeans"});
+ if(key==="Corn"&&c==="MXN")return Object.assign(base,{units:"metric",area:20,main:one("Corn","tonne",8,5800,{Seeding:7000,Cultivating:12000,Harvesting:3500}),pay:"atHarvest",months:3,harvestShare:60,harvest:y+"-11-15",desc:"20 hectares of irrigated corn"});
+ var d=DEMO[key],us=c==="USD",r=RATE[c]||1,grain=d[0]==="t",
+  mo=(d[6]+(c==="BRL"?5:-1))%12+1,harvest=y+"-"+(mo<10?"0":"")+mo+"-15";
+ if(d[0]==="tree")return Object.assign(base,{units:us?"us":"metric",measure:"trees",trees:2000,every:7,
+  main:one(key,"tree",1,nice(d[2]*r),{Seeding:nice(d[3]*r),Cultivating:nice(d[4]*r),Harvesting:nice(d[5]*r)}),
+  pay:"atHarvest",months:3,harvestShare:60,harvest:harvest,desc:"{n} {crop}",dv:{n:"2,000",crop:key}});
+ var area=grain?(us?120:50):(us?20:10),perArea=us?1/2.471:1,unit,yieldPer,price;
+ if(us&&BUSHEL[key]){unit="bushel";yieldPer=d[1]*1000/(BUSHEL[key]*.4536)*perArea;price=d[2]*BUSHEL[key]*.4536/1000}
+ else if(us){unit="pound";yieldPer=d[1]*(grain?1000:1)*2.2046*perArea;price=d[2]/(grain?1000:1)/2.2046}
+ else{unit=grain?"tonne":"kilogram";yieldPer=d[1];price=d[2]*r}
+ return Object.assign(base,{units:us?"us":"metric",area:area,
+  main:one(key,unit,nice(yieldPer),nice(price),{Seeding:nice(d[3]*perArea*r),Cultivating:nice(d[4]*perArea*r),Harvesting:nice(d[5]*perArea*r)}),
+  pay:grain?"split":"atHarvest",months:grain?4:3,harvestShare:60,harvest:harvest,
+  desc:us?"{n} acres of {crop}":"{n} hectares of {crop}",dv:{n:area,crop:key}})}
+var EXAMPLE=exampleFor(cur);
+var BLANK={measure:"rows",units:cur==="USD"?"us":"metric",rows:0,rowLength:0,area:0,trees:0,every:1,perUnit:true,main:crop("","pound"),alternate:null,averages:false,pay:"atHarvest",months:3,harvestShare:60,harvest:"",countLow:false};
+var KEY="familyfarm:estimate";
+/* One set of numbers per year: last (what happened), this and next (Erik,
+   2026-11-05). `book` holds them; `s` is the year on screen. */
+function clone(o){return JSON.parse(JSON.stringify(o))}
+var YEARS=["this","next","last"],Y0=new Date().getFullYear(),OFF={last:-1,"this":0,next:1};
+var s=clone(EXAMPLE), isExample=true, year="this", face="forward", book={};
+/* Forward (the plan) and Results (what happened), as the Magnitude app names them (Erik, 2026-11-05).
+   Forward keeps the plain year key, so numbers saved before this still load as Forward. */
+function K(y,f){return (f||face)==="results"?y+":results":y}
+/* The key a year's tab reads: last year is Results, next year Forward; this year is whichever is on screen, or
+   from another year its Results if it has any, else its Forward. */
+function thisFace(){var r=book[K("this","results")];return r&&r._t?"results":"forward"}
+function KY(y){if(y==="last")return K(y,"results");if(y==="next")return K(y,"forward");if(year==="this")return K(y);
+ return K("this",thisFace())}
+try{var saved=localStorage.getItem(KEY);if(saved){var o=JSON.parse(saved);
+ if(o&&o.years){year=o.year||"this";face=o.face==="results"?"results":"forward";Object.keys(o.years).forEach(function(k){book[k]=Object.assign(clone(BLANK),o.years[k])});s=book[K(year)]||clone(BLANK)}
+ else s=Object.assign(clone(BLANK),o);
+ isExample=false}}catch(e){}
+book[K(year)]=s;
+/* Share with partner (Erik, 2026-11-05): every year's numbers ride in the link
+   after #share=, which browsers never send to a server. A shared view is not
+   saved over the partner's own numbers until they change something. */
+var shared=false;
+try{var sm=location.hash.match(/^#share=([A-Za-z0-9_-]+)$/);if(sm){var j=JSON.parse(decodeURIComponent(escape(atob(sm[1].replace(/-/g,"+").replace(/_/g,"/")))));
+ if(j&&j.years){book={};Object.keys(j.years).forEach(function(k){if(/^(last|this|next)(:results)?$/.test(k))book[k]=Object.assign(clone(BLANK),j.years[k])});
+  if(CURS[j.cur])cur=j.cur;face=j.face==="results"?"results":"forward";year=j.year&&book[K(j.year)]?j.year:"this";s=book[K(year)]||(book[K(year)]=clone(BLANK));isExample=false;shared=true}}}catch(e){}
+document.addEventListener("input",function(){shared=false;s._t=1},true);
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(b&&!b.closest("dialog")&&!b.closest(".prefs")&&!b.dataset.year&&!b.dataset.mode&&!b.dataset.face&&!/^(share|ask|yr|cropword|crop-toggle|crop-other|crop-change|crop-share|optout|clear|show-example)$/.test(b.id)){shared=false;s._t=1}},true);
+var MKEY="familyfarm:mode",mode="easy";try{mode=localStorage.getItem(MKEY)||"easy"}catch(e){}
+function applyMode(){$("calc").classList.toggle("easy",mode==="easy");$("easy-hint").hidden=mode!=="easy";
+ document.querySelectorAll("[data-mode]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.mode===mode)})}
+function save(){if(isExample||shared)return;book[K(year)]=s;try{localStorage.setItem(KEY,JSON.stringify({year:year,face:face,years:book}))}catch(e){}logSoon()}
+/* Anonymous logs to YearYield's one table (Erik, 2026-11-05: "I'd like anonymous logs"; "On for everyone,
+   opt-out", disclosed). Off while LOG_URL is empty: then nothing is sent and the page says so. When on, a
+   farmer's own numbers go two seconds after they stop typing, with a random id this browser makes for
+   itself, no name, no email; a crop typed by hand goes as typed, capped. Privacy review: PVC-95. */
+var LOG_URL="",OPTOUT="yearyield:optout",BID="yearyield:browser";
+function optedOut(){try{return localStorage.getItem(OPTOUT)==="1"}catch(e){return true}}
+function browserId(){try{var v=localStorage.getItem(BID);if(!v){v=Array.from(crypto.getRandomValues(new Uint8Array(12)),function(b){return b.toString(36).padStart(2,"0")}).join("").slice(0,24);localStorage.setItem(BID,v)}return v}catch(e){return null}}
+function inputsOf(st){function crop(c){return c&&{key:keyOf(c.name)||"other",unit:c.unit,yieldPerUnit:n(c.yieldPerUnit),wholesaleShare:n(c.wholesaleShare),wholesalePrice:n(c.wholesalePrice),retailPrice:n(c.retailPrice),priceSwing:n(c.priceSwing),seeding:n(c.costs.Seeding),cultivating:n(c.costs.Cultivating),harvesting:n(c.costs.Harvesting)}}
+ return {measure:st.measure,units:st.units,rows:n(st.rows),rowLength:n(st.rowLength),area:n(st.area),trees:n(st.trees),every:n(st.every),perUnit:!!st.perUnit,
+  main:crop(st.main),alternate:st.alternate&&st.averages?crop(st.alternate):undefined,pay:st.pay,months:n(st.months),harvestShare:n(st.harvestShare),harvestMonth:st.harvest?+st.harvest.slice(5,7):0,countLow:!!st.countLow}}
+function keyOf(name){var low=String(name||"").trim().toLowerCase();if(!low)return null;var c=ALL.filter(function(x){return x[0].toLowerCase()===low||T(x[0]).toLowerCase()===low||Object.keys(I18N).some(function(l){return (I18N[l][x[0]]||"").toLowerCase()===low})})[0];return c?c[0]:null}
+var logT;
+function logSoon(){if(!LOG_URL||optedOut()||isExample||shared||!s._t)return;clearTimeout(logT);var st=s,y=year,f=face;logT=setTimeout(function(){var id=browserId();if(!id)return;var k=keyOf(st.main.name);
+ fetch(LOG_URL,{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,body:JSON.stringify({vertical:"familyfarm",browser_id:id,item_key:k,item_name:k?null:st.main.name,period:y,face:f,lang:lang,region:COUNTRY_OF[cur],currency:cur,inputs:inputsOf(st),net:netOf(st)})}).catch(function(){})},2000)}
+function inYear(st,y){var c=clone(st);delete c._t;if(c.harvest)c.harvest=(Y0+OFF[y])+c.harvest.slice(4);return c}
+function netOf(st){var keep=s;s=st;try{return rowRevenue(counted())-totalCost()}finally{s=keep}}
+
+/* The math, as MagnitudeApp's CropEstimate.swift computes it. */
+function n(v){v=+v;return isFinite(v)?v:0}
+function r2(v){return Math.sign(v)*Math.round(Math.abs(v)*100+1e-9)/100}
+function clamp(v,a,b){return Math.min(Math.max(v,a),b)}
+function size(){return s.measure==="rows"?n(s.rows)*n(s.rowLength):s.measure==="area"?n(s.area):n(s.trees)}
+function yearsPer(){return s.measure==="trees"?Math.max(n(s.every),1):1}
+function yld(c){return size()*n(c.yieldPerUnit)/yearsPer()}
+function wShare(c){return clamp(n(c.wholesaleShare),0,100)}
+function factor(c,y){var w=clamp(n(c.priceSwing),0,50)/100;return y==="low"?1-w:y==="high"?1+w:1}
+function revenue(c,y){var q=yld(c);return r2(q*wShare(c)/100*n(c.wholesalePrice)*factor(c,y))+r2(q*(100-wShare(c))/100*n(c.retailPrice)*factor(c,y))}
+function scales(){return s.perUnit&&s.measure!=="rows"}
+function cost(name,c){var t=n(c.costs[name]);return r2(scales()?t*size():t)}
+function alt(){return s.measure!=="trees"&&s.averages&&s.alternate?s.alternate:null}
+function rowRevenue(y){var o=alt();return o?r2((revenue(s.main,y)+revenue(o,y))/2):revenue(s.main,y)}
+function rowCost(name){var o=alt();return o?r2((cost(name,s.main)+cost(name,o))/2):cost(name,s.main)}
+function totalCost(){return COSTS.reduce(function(a,k){return a+rowCost(k)},0)}
+function hasSwing(){var o=alt();return clamp(n(s.main.priceSwing),0,50)>0||(o&&clamp(n(o.priceSwing),0,50)>0)}
+function counted(){return s.countLow&&hasSwing()?"low":"expected"}
+function payouts(){var total=rowRevenue(counted()),m=clamp(Math.round(n(s.months)),1,12),h=s.harvest?new Date(s.harvest+"T12:00:00"):null;
+ var later=h?new Date(h.getFullYear(),h.getMonth()+m,h.getDate()):null;
+ if(s.pay==="atHarvest")return [{d:h,a:total,w:T("At harvest")}];
+ if(s.pay==="later")return [{d:later,a:total,w:T(m===1?"{n} month after harvest":"{n} months after harvest",{n:m})}];
+ var first=r2(total*clamp(n(s.harvestShare),0,100)/100);
+ return [{d:h,a:first,w:T("Advance at harvest")},{d:later,a:r2(total-first),w:T(m===1?"Balance, {n} month later":"Balance, {n} months later",{n:m})}].filter(function(p){return p.a>0})}
+
+function grouped(v,dp){var c=CURS[cur],p=Math.abs(v).toFixed(dp).split(".");return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,c.comma?".":",")+(dp?(c.comma?",":".")+p[1]:"")}
+var money={format:function(v){return (v<0?"−":"")+CURS[cur].sym+grouped(v,0)}},cents={format:function(v){return (v<0?"−":"")+CURS[cur].sym+grouped(v,2)}};
+function day(){return new Intl.DateTimeFormat(lang==="en"?undefined:lang,{month:"short",day:"numeric",year:"numeric"})}
+function $(id){return document.getElementById(id)}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+function unitWord(){return T(s.measure==="rows"?(s.units==="us"?"foot of row":"metre of row"):s.measure==="area"?(s.units==="us"?"acre":"hectare"):"tree")}
+function cropFields(key,c){
+ var units=Object.keys(UNITS).map(function(u){return '<option value="'+u+'"'+(c.unit===u?" selected":"")+'>'+U(u)+'</option>'}).join("");
+ return '<div class="fields">'+
+ '<label class="f">'+T("Crop")+'<input type="text" id="'+key+'-name" value="'+esc(c.name)+'" autocomplete="off" list="crop-list"></label>'+
+ '<label class="f" data-adv>'+T("Sold by")+'<select id="'+key+'-unit">'+units+'</select></label>'+
+ '<label class="f"><span>'+T("Yield per {unit} ({u})",{unit:unitWord(),u:U(c.unit)})+'</span><input type="number" id="'+key+'-yieldPerUnit" min="0" inputmode="decimal" value="'+(c.yieldPerUnit||"")+'"></label>'+
+ '</div>'+
+ '<div class="split" data-adv><label class="f" for="'+key+'-wholesaleShare">'+T("Where it sells")+'</label><input type="range" id="'+key+'-wholesaleShare" min="0" max="100" step="5" value="'+wShare(c)+'">'+
+ '<div class="ends"><span>'+T("Wholesale {n}%",{n:wShare(c)})+'</span><span>'+T("Retail {n}%",{n:100-wShare(c)})+'</span></div></div>'+
+ '<div class="fields">'+
+ '<label class="f">'+T("Wholesale price per {u} ({c})",{u:U(c.unit),c:sym()})+'<input type="number" id="'+key+'-wholesalePrice" min="0" step="0.01" inputmode="decimal" value="'+(c.wholesalePrice||"")+'"></label>'+
+ '<label class="f" data-adv>'+T("Retail price per {u} ({c})",{u:U(c.unit),c:sym()})+'<input type="number" id="'+key+'-retailPrice" min="0" step="0.01" inputmode="decimal" value="'+(c.retailPrice||"")+'"></label>'+
+ '<label class="f" data-adv>'+T("Prices could move ± (%)")+'<input type="number" id="'+key+'-priceSwing" min="0" max="50" step="5" inputmode="numeric" value="'+(c.priceSwing||"")+'" placeholder="0"></label>'+
+ '</div>'}
+/* Each cost says whether it's per acre (hectare, tree) or a total, in Easy as in Advanced (Erik, 2026-11-06):
+   a per-acre figure typed into a total field made the net far too high. */
+function costUnit(){var us=s.units==="us";return scales()?T("{c} per {u}",{c:sym(),u:T(s.measure==="trees"?"tree":us?"acre":"hectare")}):T("{c} total",{c:sym()})}
+function costFields(key,c){return COSTS.map(function(k){return '<label class="f">'+T(k)+' ('+costUnit()+')<input type="number" id="'+key+'-cost-'+k+'" min="0" inputmode="decimal" value="'+(c.costs[k]||"")+'"></label>'}).join("")}
+
+function matchCrop(t){t=(t||"").trim().toLowerCase();if(!t)return null;var ids=Object.keys(PAIRS).sort(function(a,b){return b.length-a.length});
+ for(var i=0;i<ids.length;i++){var id=ids[i];if(t===id||t+"s"===id||t+"es"===id)return id}
+ for(i=0;i<ids.length;i++)if(t.indexOf(ids[i])>=0)return ids[i];return null}
+function suggestions(){var id=matchCrop(s.main.name);return (id?PAIRS[id]:["beans","peas","clover"]).filter(function(x){return x!==id})}
+function title(id){return id.charAt(0).toUpperCase()+id.slice(1)}
+
+function build(){
+ $("main-crop").innerHTML='<legend>'+T("Main crop")+'</legend>'+cropFields("main",s.main)+
+  /* Suggestions as you type: every crop the page knows, in the page's language (Erik, 2026-11-05). */
+  '<datalist id="crop-list">'+ALL.map(function(c){return '<option value="'+esc(T(c[0]))+'">'}).join("")+'</datalist>';
+ $("main-costs").innerHTML=costFields("main",s.main);
+ var a=s.alternate;
+ $("alt-off").hidden=!!a;
+ $("alt-pairs").innerHTML=a?"":'<span>'+(s.main.name?T("Pairs well after {crop}:",{crop:esc(s.main.name.toLowerCase())}):T("Pairs well:"))+'</span>'+suggestions().map(function(x){return '<button type="button" class="chip" data-add="'+x+'">'+esc(T(title(x)))+'</button>'}).join("");
+ $("alt-body").hidden=!a;
+ $("alt-body").innerHTML=a?'<h3>'+esc(a.name||T("Alternate crop"))+'</h3>'+cropFields("alt",a)+'<div class="fields">'+costFields("alt",a)+'</div>'+
+  '<label class="check"><input type="checkbox" id="averages"'+(s.averages?" checked":"")+'><span>'+T("Average both years, so the rotation reads as the steady income it is")+'</span></label>'+
+  '<p><button type="button" class="link" id="alt-remove">'+T("Remove the alternate crop")+'</button></p>':"";
+ ["rows","rowLength","area","trees","every","months","harvestShare","harvest"].forEach(function(k){var el=$(k);if(document.activeElement!==el)el.value=k==="harvest"?s[k]:(s[k]||"")});
+ $("perUnit").checked=s.perUnit;$("countLow").checked=s.countLow;
+}
+function chrome(){
+ document.querySelectorAll("[data-measure]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.measure===s.measure)});
+ document.querySelectorAll("[data-units]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.units===s.units)});
+ document.querySelectorAll("[data-pay]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.pay===s.pay)});
+ document.querySelectorAll("[data-show]").forEach(function(el){el.hidden=el.dataset.show!==s.measure});
+ document.querySelectorAll("[data-hide]").forEach(function(el){el.hidden=el.dataset.hide===s.measure});
+ document.querySelectorAll("[data-pay-show]").forEach(function(el){el.hidden=el.dataset.payShow.split(" ").indexOf(s.pay)<0});
+ var us=s.units==="us";
+ document.querySelector('[data-u="rowLen"]').textContent=T("Length of a row ({u})",{u:T(us?"ft":"m")});
+ document.querySelector('[data-u="area"]').textContent=T(us?"Acres planted":"Hectares planted");
+ document.querySelector('[data-measure="area"]').textContent=T(us?"Acres":"Hectares");
+ $("perUnitLabel").textContent=T("Costs are per {u}",{u:T(s.measure==="trees"?"tree":us?"acre":"hectare")});
+ $("ex-desc").textContent=EXAMPLE.desc?T("Demo: {d}.",{d:T(EXAMPLE.desc,EXAMPLE.dv&&{n:EXAMPLE.dv.n,crop:T(EXAMPLE.dv.crop).replace(/^(?!Christmas)./,function(x){return x.toLowerCase()})})}):"";
+ $("example-note").hidden=!isExample;
+ $("own-note").hidden=isExample||shared;
+ $("show-example").hidden=isExample;
+ $("shared-note").hidden=!shared;
+ $("privacy").innerHTML=!LOG_URL?esc(T("Everything stays in this browser unless you email it to yourself.")):optedOut()?esc(T("Opted out: nothing is sent from this browser."))
+  :esc(T("Free, with no sign-up. Your numbers are saved anonymously, with no name or email, to improve farm averages."))+' <button type="button" class="link" id="optout">'+esc(T("Opt out of anonymous data"))+'</button>';
+ applyMode();
+ /* Forward is for this year or next; last year can only be Results (Erik, 2026-11-05: "forward can't be last
+    year", "this or next only"). Next year can only be Forward. */
+ if(year==="next")face="forward";if(year==="last")face="results";
+ $("yr").textContent=T(year+" year");
+ /* The crop goes in the headline once it has a name: "What will my corn harvest bring in" (Erik, 2026-11-05).
+    Singular, as English says it: tomatoes -> tomato harvest, berries -> berry harvest. */
+ var cropName=(s.main&&s.main.name||"").trim().slice(0,40);cropName=cropName.charAt(0).toLowerCase()+cropName.slice(1); /* only the first letter: Spanish keeps "Navidad" */
+ if(lang==="en")cropName=cropName.replace(/ies$/,"y").replace(/(o|ch|sh|x)es$/,"$1").replace(/([^s])s$/,"$1").replace(/\bchristmas\b/,"Christmas");
+ var hk=face==="results"?"What did my {crop} harvest bring in":year==="last"?"What did I expect my {crop} harvest to bring in":"What will my {crop} harvest bring in";
+ if(cropName){var parts=T(hk).split("{crop}");$("h-pre").innerHTML=esc(parts[0])+'<button type="button" class="yr" id="cropword" aria-label="'+esc(T("Change the crop"))+'">'+esc(cropName)+'</button>'+esc(parts.slice(1).join(""))}
+ else $("h-pre").textContent=T(hk.replace("{crop} ",""));
+ var picked=(s.main&&s.main.name||"").trim().toLowerCase();
+ /* Once a crop is picked the grid shrinks to that one crop, big (Erik, 2026-11-05). The link across from
+    the label reads More, Fewer or Clear for what the grid is showing. */
+ setCrops();
+ var isPicked=function(c){return T(c[0]).toLowerCase()===picked||c[0].toLowerCase()===picked}; /* the key too: "Coffee" saved before it read "Coffee beans" */
+ var chosen=CROPS.concat(MORE).filter(isPicked)[0];
+ function tile(c){var nm=T(c[0]);return '<button type="button" data-crop="'+c[0]+'" aria-pressed="'+isPicked(c)+'"><span class="e" aria-hidden="true">'+c[1]+'</span>'+esc(nm)+'</button>'}
+ var big=chosen&&!gridOpen,tg=$("crop-toggle");
+ /* Once picked, the label offers the crop's own link (Erik, 2026-11-05: "turn pick into share your crop with
+    a link icon leading it"): family.farm/#apples opens fresh on that crop. */
+ chosenKey=chosen?chosen[0]:null;
+ $("crops-k").innerHTML=big?'<button type="button" class="sharecrop" id="crop-share">'+'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'+esc(T("Share your crop"))+'</button>':esc(T("Pick your crop"));
+ tg.dataset.act=big?"clear":moreOpen?"fewer":"more";tg.textContent=T(big?"Clear":moreOpen?"Fewer":"More");tg.setAttribute("aria-expanded",String(!big&&moreOpen));
+ var qi=$("crop-q"),q=(qi.value||"").trim();$("qwrap").hidden=big;if(big)q="";
+ var yes=$("crop-yes");yes.hidden=!q;
+ /* A crop matches on its name in any of the four languages or a common local name, ignoring accents:
+    "mai" finds maíz, "lime" finds limón. */
+ function fold(t){return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+ function names(c){return [c[0]].concat(Object.keys(I18N).map(function(l){return I18N[l][c[0]]}),ALIAS[c[0]]||[]).filter(Boolean).map(fold)}
+ if(q){var ql=fold(q),
+   best=ALL.filter(function(c){return names(c).indexOf(ql)>=0})[0]||ALL.filter(function(c){return names(c).some(function(n){return n.indexOf(ql)===0})})[0]||ALL.filter(function(c){return names(c).some(function(n){return n.indexOf(ql)>=0})})[0];
+  $("crops").innerHTML='<div class="match"><span class="e" aria-hidden="true">'+(best?best[1]:"🌱")+'</span><b>'+esc(best?T(best[0]):q)+'</b></div>';
+  yes.textContent=T("Yes");if(best){yes.dataset.crop=best[0];delete yes.dataset.name}else{yes.dataset.name=q;delete yes.dataset.crop}
+  yes.setAttribute("aria-label",T("Yes")+": "+(best?T(best[0]):q));return}
+ $("crops").innerHTML=big?'<button type="button" class="big" id="crop-change" aria-label="'+esc(T("Change the crop"))+'"><span class="e" aria-hidden="true">'+chosen[1]+'</span><b>'+esc(T(chosen[0]))+'</b></button>'
+  :CROPS.map(tile).join("")+(moreOpen?MORE.map(tile).join("")+'<button type="button" id="crop-other"><span class="e" aria-hidden="true">✏️</span>'+esc(T("Other"))+'</button>':"");
+ document.querySelectorAll("[data-face]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.face===face);b.hidden=year==="next"&&b.dataset.face==="results"});
+ $("faceSeg").hidden=year!=="this";
+ $("yr").setAttribute("aria-label",T("{year}, {n}. Switch year",{year:T(year+" year"),n:Y0+OFF[year]}));
+ $("last-note").hidden=face!=="results";
+}
+function answer(){
+ var y=counted(),rev=rowRevenue(y),tc=totalCost(),net=rev-tc;
+ $("net").textContent=money.format(net);$("net").classList.toggle("loss",net<0);
+ $("net-label").textContent=T(y==="low"?"Net for a low year":"Net for the year");
+ var o=alt(),rows='<dt>'+T(o?"Sales (average of both years)":"Sales")+'</dt><dd>'+money.format(rev)+'</dd>';
+ COSTS.forEach(function(k){var v=rowCost(k);if(v>0)rows+='<dt>'+T(k)+'</dt><dd>−'+money.format(v)+'</dd>'});
+ var q=yld(s.main);if(q>0)rows+='<dt>'+T("Harvest of {crop}",{crop:esc((s.main.name||T("the main crop")).toLowerCase())})+'</dt><dd>'+Math.round(q).toLocaleString(lang==='en'?undefined:lang)+' '+U(s.main.unit)+'</dd>';
+ rows+='<dt class="sum">'+T("Net")+'</dt><dd class="sum'+(net<0?' loss':'')+'">'+money.format(net)+'</dd>';
+ $("sums").innerHTML=rows;
+ $("range-box").hidden=!hasSwing();
+ if(hasSwing()){$("range").innerHTML=["low","expected","high"].map(function(k){var v=rowRevenue(k)-tc;return '<div class="'+(k===y?"on":"")+'"><span>'+T(k==="low"?"Low year":k==="high"?"High year":"Expected")+'</span><b class="'+(v<0?"loss":"")+'">'+money.format(v)+'</b></div>'}).join("")}
+ /* Year tabs once two or more years hold numbers (Erik, 2026-11-05). */
+ var tabs=["last","this","next"].filter(function(k){var b=book[KY(k)];return k===year||(b&&b._t&&netOf(b)!==0)});
+ /* Forward against Results for this year, once both hold numbers. */
+ var other=book[K(year,face==="results"?"forward":"results")],cmp=year==="this"&&other&&other._t&&netOf(other)!==0;
+ $("vs").hidden=!cmp;
+ if(cmp){var ov=netOf(other),fw=face==="results"?ov:net,rs=face==="results"?net:ov,d=rs-fw;
+  $("vs").innerHTML='<dt>'+T("Forward")+'</dt><dd>'+money.format(fw)+'</dd><dt>'+T("Results")+'</dt><dd>'+money.format(rs)+'</dd><dt class="sum">'+T(d<0?"Short of the plan":"Ahead of the plan")+'</dt><dd class="sum'+(d<0?" loss":"")+'">'+(d<0?"−":"+")+money.format(Math.abs(d))+'</dd>'}
+ $("ytabs").hidden=tabs.length<2;
+ $("ytabs").innerHTML=tabs.length<2?"":tabs.map(function(k){var v=k===year?net:netOf(book[KY(k)]);return '<button type="button" data-year="'+k+'" aria-pressed="'+(k===year)+'" aria-label="'+esc(T("{label}, {y}, net {v}",{label:T(k==="this"?"This year":k==="next"?"Next year":"Last year"),y:Y0+OFF[k],v:money.format(v)}))+'"><span>'+T(k==="this"?"This year":k==="next"?"Next year":"Last year")+'</span><b class="'+(v<0?"loss":"")+'">'+money.format(v)+'</b></button>'}).join("");
+ var p=payouts();
+ $("pay").innerHTML=p.length&&rev>0?p.map(function(x){return '<li><span>'+x.w+(x.d?'<br><span class="hint">'+day().format(x.d)+'</span>':'')+'</span><span>'+cents.format(x.a)+'</span></li>'}).join(""):'<li class="hint">'+T("Add a yield and a price to see the payments.")+'</li>';
+}
+function render(full){if(full)build();chrome();answer();save()}
+
+function setCrop(key,field,v){var c=key==="main"?s.main:s.alternate;if(!c)return;
+ if(field.indexOf("cost-")===0)c.costs[field.slice(5)]=n(v);else if(field==="name"||field==="unit")c[field]=v;else c[field]=n(v)}
+document.addEventListener("input",function(e){var t=e.target,id=t.id;if(!id)return;isExample=false;
+ var m=id.match(/^(main|alt)-(.+)$/);
+ if(m){setCrop(m[1],m[2],t.value);
+  if(m[2]==="wholesaleShare"){var c=m[1]==="main"?s.main:s.alternate,ends=t.parentNode.querySelector(".ends");ends.innerHTML='<span>'+T("Wholesale {n}%",{n:wShare(c)})+'</span><span>'+T("Retail {n}%",{n:100-wShare(c)})+'</span>'}
+  render(m[2]==="unit");if(m[1]==="main"&&m[2]==="name"&&!s.alternate)$("alt-pairs").innerHTML='<span>'+(s.main.name?T("Pairs well after {crop}:",{crop:esc(s.main.name.toLowerCase())}):T("Pairs well:"))+'</span>'+suggestions().map(function(x){return '<button type="button" class="chip" data-add="'+x+'">'+esc(T(title(x)))+'</button>'}).join("");return}
+ if(id==="harvest")s.harvest=t.value;else if(id==="perUnit"||id==="countLow"||id==="averages")s[id]=t.checked;else if(id in s)s[id]=t.value;
+ render(id==="perUnit")});
+document.addEventListener("change",function(e){if(e.target.id==="main-unit"||e.target.id==="alt-unit")render(true);
+ /* A suggested crop sets its unit, as a tile does, while there's no yield yet to keep. */
+ if(e.target.id==="main-name"&&!n(s.main.yieldPerUnit)){var k=keyOf(s.main.name),c=k&&ALL.filter(function(x){return x[0]===k})[0];
+  if(c){var us=s.units==="us";if(c[2]===2){s.main.unit="tree";s.measure="trees";s.every=7}else{s.main.unit=c[2]?(us?"bushel":"tonne"):(us?"pound":"kilogram");if(s.measure==="trees")s.measure="area"}render(true)}}});
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.measure){isExample=false;s.measure=b.dataset.measure;render(true)}
+ else if(b.dataset.units){isExample=false;s.units=b.dataset.units;render(true)}
+ else if(b.dataset.pay){isExample=false;s.pay=b.dataset.pay;render(false)}
+ else if(b.dataset.add){isExample=false;s.alternate=crop(T(title(b.dataset.add)),s.main.unit);s.averages=true;render(true)}
+ else if(b.id==="alt-remove"){isExample=false;s.alternate=null;s.averages=false;render(true)}
+ else if(b.dataset.crop){gridOpen=false;$("crop-q").value="";var c=CROPS.concat(MORE).filter(function(x){return x[0]===b.dataset.crop})[0];
+  if(isExample){EXAMPLE=exampleFor(cur,c[0]);s=clone(EXAMPLE);year="this";face="forward";book={"this":s};gridOpen=false;render(true);return}
+  s.main.name=T(c[0]);s._t=1;
+  if(!n(s.main.yieldPerUnit)){var us=s.units==="us";
+   if(c[2]===2){s.main.unit="tree";s.measure="trees";s.every=7}
+   else{s.main.unit=c[2]?(us?"bushel":"tonne"):(us?"pound":"kilogram");if(s.measure!=="area")s.measure="area"}}
+  render(true)}
+ else if(b.id==="crop-toggle"){var act=b.dataset.act;
+  if(act==="clear"){s.main.name="";s._t=1;gridOpen=false;moreOpen=false;render(true)}
+  else{moreOpen=act==="more";chrome()}
+  $("crop-toggle").focus()}
+ else if(b.id==="crop-use"||(b.id==="crop-yes"&&b.dataset.name)){if(isExample){s=clone(BLANK);book={};book[K(year)]=s;isExample=false}var nm=b.dataset.name;s.main.name=nm.charAt(0).toUpperCase()+nm.slice(1);s._t=1;$("crop-q").value="";gridOpen=false;render(true)}
+ else if(b.id==="crop-share"){var u=location.href.split("#")[0]+"#"+chosenKey.toLowerCase().replace(/\s+/g,"-"),lab=b.lastChild;
+  function done(t){lab.nodeValue=T(t);setTimeout(function(){lab.nodeValue=T("Share your crop")},2000)}
+  if(navigator.share)navigator.share({title:"family.farm",text:T("What will my {crop} harvest bring in",{crop:T(chosenKey).toLowerCase()})+"?",url:u}).catch(function(){});
+  else (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){done("Link copied")},function(){done(u)})}
+ else if(b.id==="optout"){try{localStorage.setItem(OPTOUT,"1")}catch(e){}clearTimeout(logT);chrome()}
+ else if(b.id==="crop-change"){gridOpen=true;chrome();var f=$("crops").querySelector("button");if(f)f.focus()}
+ else if(b.id==="crop-other"){if(isExample){s=clone(BLANK);book={};book[K(year)]=s;isExample=false}s.main.name="";s._t=1;gridOpen=false;render(true);var f=$("main-name");f.scrollIntoView({behavior:"smooth",block:"center"});f.focus();f.select()}
+ else if(b.id==="cropword"){gridOpen=true;chrome();$("crops").scrollIntoView({behavior:"smooth",block:"nearest"});var on=$("crops").querySelector('[aria-pressed="true"]')||$("crops").querySelector("button");if(on)on.focus()}
+ else if(b.dataset.mode){mode=b.dataset.mode;try{localStorage.setItem(MKEY,mode)}catch(e){}applyMode()}
+ else if(b.dataset.face){if(b.dataset.face!==face){book[K(year)]=s;var from=s;face=b.dataset.face;s=book[K(year)]||(book[K(year)]=inYear(from,year));render(true)}}
+ else if(b.dataset.year){if(b.dataset.year!==year){book[K(year)]=s;year=b.dataset.year;face=year==="last"?"results":year==="next"?"forward":thisFace();s=book[K(year)]||(book[K(year)]=inYear(s,year));render(true)}}
+ else if(b.id==="yr"){book[K(year)]=s;var from=s;year=YEARS[(YEARS.indexOf(year)+1)%3];face=year==="last"?"results":year==="next"?"forward":thisFace();s=book[K(year)]||(book[K(year)]=inYear(from,year));render(true)}
+ else if(b.id==="clear"){s=clone(BLANK);book={};book[K(year)]=s;isExample=false;render(true)}
+ else if(b.id==="show-example"){EXAMPLE=exampleFor(cur,keyOf(s.main&&s.main.name)||chosenKey);s=clone(EXAMPLE);year="this";face="forward";book={"this":s};isExample=true;try{localStorage.removeItem(KEY)}catch(e){}render(true)}});
+document.getElementById("calc").addEventListener("submit",function(e){e.preventDefault()});
+function shareUrl(){book[K(year)]=s;var b=btoa(unescape(encodeURIComponent(JSON.stringify({year:year,face:face,cur:cur,years:book})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return location.href.split("#")[0]+"#share="+b}
+function showLink(u,st){st.textContent=T("Copy this link and send it:");var i=document.createElement("input");i.readOnly=true;i.className="sharelink";i.value=u;st.appendChild(i);i.select()}
+$("share").addEventListener("click",function(){var u=shareUrl(),st=$("share-status");st.hidden=false;st.textContent="";
+ var note=" "+T("The numbers travel in the link itself and never reach a server, so anyone with the link can see them.");
+ function copy(){(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){st.textContent=T("Link copied. Send it to your partner.")+note},function(){showLink(u,st)})}
+ if(navigator.share)navigator.share({title:T("Our harvest numbers"),text:T("Our harvest numbers on family.farm"),url:u}).then(function(){st.textContent=T("Shared.")+note},function(err){if(err&&err.name==="AbortError")st.hidden=true;else copy()});
+ else copy()});
+/* Email to myself. Magnitude sends it, with an Excel file and a PDF when ticked (Erik, 2026-11-06:
+   "wire it all up to send them an email from Magnitude"). The wording is the yearyield-estimate
+   template in the Factory. If the send can't be made, the person's own mail app opens instead,
+   with the link and the net, as before. */
+var MAIL_URL="https://www.magnitude.money/api/yearyield/estimate-email";
+function amountOf(t){var neg=/^[−-]|[−-]\s?\d/.test(t),dec=cur==="BRL"||cur==="EUR"?",":".",p=t.replace(/[^\d.,]/g,"").split(dec),v=parseFloat(p[0].replace(/[.,]/g,"")+(p[1]?"."+p[1]:""));return isNaN(v)?null:neg?-v:v}
+function okRow(r){return r.label&&r.label.length<=60&&!/[\/:]/.test(r.label)&&r.shown}
+function mailRows(){var out=[],sym=CURS[cur].sym.trim();$("sums").querySelectorAll("dt").forEach(function(dt){var sh=dt.nextElementSibling.textContent.trim();out.push({label:dt.textContent.trim(),shown:sh,amount:sh.indexOf(sym)>=0?amountOf(sh):null})});return out.filter(okRow)}
+function payRows(){var out=[];$("pay").querySelectorAll("li").forEach(function(li){if(li.classList.contains("hint")||li.children.length<2)return;var a=li.children[0],h=a.querySelector(".hint"),sh=li.children[1].textContent.trim();
+ out.push({label:(a.childNodes[0].textContent+(h?" · "+h.textContent:"")).trim(),shown:sh,amount:amountOf(sh)})});return out.filter(okRow)}
+function cropName(){var n=String((s.main&&s.main.name)||(chosenKey?T(chosenKey):"")||T("Crop")).replace(/[^\p{L} '-]/gu," ").replace(/^[^\p{L}]+/u,"").replace(/\s+/g," ").trim().slice(0,40);return n||T("Crop")}
+$("mailme").addEventListener("submit",function(e){e.preventDefault();
+ var f=this,to=f.querySelector("input").value.trim(),st=$("mailme-status"),btn=f.querySelector("button"),url=shareUrl();
+ function viaMailApp(){var body=T("My harvest numbers on family.farm:")+"\n\n"+$("net-label").textContent+": "+$("net").textContent+"\n\n"+T("Open them:")+" "+url;
+  location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(T("My harvest numbers"))+"&body="+encodeURIComponent(body);
+  st.hidden=false;st.textContent=T("Your mail app should open with the email ready to send to {to}. If it doesn't, use Share with partner to copy the link.",{to:to})}
+ if(!MAIL_URL||!window.fetch){viaMailApp();return}
+ st.hidden=false;st.textContent=T("Sending…");btn.disabled=true;
+ fetch(MAIL_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({to:to,crop:cropName(),year:String(Y0+OFF[year]),currency:cur,
+  netLabel:$("net-label").textContent.trim(),net:$("net").textContent.trim(),rows:mailRows(),pay:payRows(),shareUrl:url,
+  excel:$("mail-xlsx").checked,pdf:$("mail-pdf").checked,website:f.elements.website.value})})
+ .then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {ok:r.ok,status:r.status,j:j}})})
+ .then(function(x){btn.disabled=false;
+  if(x.ok)st.textContent=T("Sent to {to}. Check your inbox.",{to:to});
+  else if(x.status===429)st.textContent=T("Too many emails for now. Try again in an hour.");
+  else if(x.j&&(x.j.error==="bad_email"||x.j.error==="undeliverable"))st.textContent=T("Check the email address.");
+  else viaMailApp()},
+  function(){btn.disabled=false;viaMailApp()})});
+/* The page's fixed text, translated in place: captured in English before the first render, so
+   switching language always starts from the original. Text built by render() is translated as it's
+   built, through T(). */
+var STATIC=[],STATIC_ATTR=[];
+(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(x){var q=x.parentNode;return q&&!/^(SCRIPT|STYLE|PRE|TEXTAREA)$/.test(q.nodeName)&&!q.closest(".prefs .menu,#langCode,#curSym")&&x.nodeValue.trim()?1:2}}),x;
+ while(x=w.nextNode())STATIC.push([x,x.nodeValue]);
+ document.querySelectorAll("[placeholder],[aria-label]").forEach(function(el){["placeholder","aria-label"].forEach(function(a){if(el.hasAttribute(a))STATIC_ATTR.push([el,a,el.getAttribute(a)])})})})();
+function translateStatic(){STATIC.forEach(function(e){var k=e[1].trim();e[0].nodeValue=e[1].replace(k,T(k))});
+ STATIC_ATTR.forEach(function(e){e[0].setAttribute(e[1],T(e[2]))});document.documentElement.lang=lang==="en"?"en":lang}
+function freshExample(){EXAMPLE=exampleFor(cur);s=clone(EXAMPLE);book={"this":s};year="this";face="forward"}
+function paintPrefs(){
+ $("langCode").textContent=lang.slice(0,2).toUpperCase();$("curSym").textContent=sym();
+ $("langMenu").innerHTML=LANGS.map(function(l){return '<button type="button" role="menuitemradio" data-lang="'+l[0]+'" aria-checked="'+(l[0]===lang)+'">'+l[1]+'</button>'}).join("");
+ /* A region, not just a currency (Erik, 2026-11-05: "or we could allow them to set their region"): picking
+    one sets the currency and the crops shown first. */
+ var REGION={USD:"United States",MXN:"Mexico",BRL:"Brazil",EUR:"Spain"};
+ $("curMenu").innerHTML=Object.keys(CURS).map(function(c){return '<button type="button" role="menuitemradio" data-cur="'+c+'" aria-checked="'+(c===cur)+'">'+esc(T(REGION[c]))+'<span>'+esc(CURS[c].sym.trim())+' '+esc(T(CURS[c].name))+'</span></button>'}).join("")}
+function closeMenus(){["lang","cur"].forEach(function(k){$(k+"Menu").hidden=true;$(k+"Btn").setAttribute("aria-expanded","false")})}
+document.querySelector(".prefs").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+ if(b.id==="langBtn"||b.id==="curBtn"){var k=b.id==="langBtn"?"lang":"cur",open=$(k+"Menu").hidden;closeMenus();$(k+"Menu").hidden=!open;b.setAttribute("aria-expanded",String(open));return}
+ if(b.dataset.lang){
+  /* Known crop names follow the language: "Corn" becomes "Maíz", in every year and face. Typed names stay as typed. */
+  var known=CROPS.concat(MORE).map(function(c){return c[0]});Object.keys(PAIRS).forEach(function(k){known.push(title(k));PAIRS[k].forEach(function(v){known.push(title(v))})});
+  function each(fn){Object.keys(book).forEach(function(k){[book[k].main,book[k].alternate].forEach(function(c){if(c&&c.name)c.name=fn(c.name)})})}
+  each(function(nm){var low=nm.trim().toLowerCase(),k=known.filter(function(x){return T(x).toLowerCase()===low||x.toLowerCase()===low})[0];return k?"\u0000"+k:nm});
+  lang=b.dataset.lang;
+  each(function(nm){return nm.charAt(0)==="\u0000"?T(nm.slice(1)):nm});save();try{localStorage.setItem("familyfarm:lang",lang)}catch(e){}if(isExample)freshExample();translateStatic();render(true);document.dispatchEvent(new Event("ff:lang"))}
+ if(b.dataset.cur){cur=b.dataset.cur;try{localStorage.setItem("familyfarm:currency",cur)}catch(e){}if(isExample)freshExample();render(true)}
+ closeMenus();paintPrefs()});
+document.addEventListener("click",function(e){if(!e.target.closest(".prefs"))closeMenus()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMenus()});
+translateStatic();paintPrefs();
+/* Send us feedback (Erik, 2026-11-05): a plain link under the email field. It stays hidden until it
+   has an address to go to; set FEEDBACK_TO and it opens the person's mail app addressed to us. */
+/* "Email me when you build my request" (Erik, 2026-11-05: "that's a good loop"): the mail comes from
+   their own address, so the box only adds the request to the message; we keep no list. */
+var FEEDBACK_TO="";
+if(FEEDBACK_TO){var fd=$("fbk");$("feedback").hidden=false;
+ $("feedback").addEventListener("click",function(e){e.preventDefault();$("fbk-status").textContent="";fd.showModal();$("fbk-text").focus()});
+ $("fbk-send").addEventListener("click",function(){var msg=$("fbk-text").value.trim();if(!msg){$("fbk-text").focus();return}
+  location.href="mailto:"+FEEDBACK_TO+"?subject="+encodeURIComponent(T("family.farm feedback"))+"&body="+encodeURIComponent(msg+($("fbk-notify").checked?"\n\n"+T("Please email me when you build this."):"")+"\n\n— "+lang+", "+cur);
+  $("fbk-status").textContent=T("Your mail app should open with your message.")});
+ fd.querySelector(".agent-close").addEventListener("click",function(){fd.close()});
+ fd.addEventListener("click",function(e){if(e.target===fd)fd.close()})}
+/* Typing in the search is not an edit: it's handled here, before the page's input listeners. Enter says
+   Yes to the match shown. */
+window.addEventListener("input",function(e){if(e.target.id==="crop-q"){e.stopPropagation();chrome()}},true);
+$("crop-q").addEventListener("keydown",function(e){if(e.key==="Escape"&&this.value){e.preventDefault();this.value="";chrome();return}if(e.key!=="Enter")return;e.preventDefault();var yes=$("crop-yes");if(!yes.hidden)yes.click()});
+/* A link that opens on a crop (Erik, 2026-11-05: "send a link ... that defaults to the selected crop"):
+   family.farm/#apples, #christmas-trees, or the crop's name in any of the four languages (#manzana).
+   It starts a fresh estimate with that crop picked, unless the visitor already has numbers of their own. */
+(function(){var hm=location.hash.match(/^#([A-Za-z0-9%_-]+)$/);if(!hm||!isExample)return;
+ function fold(t){return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+ var hq;try{hq=fold(decodeURIComponent(hm[1]).replace(/[-_]+/g," "))}catch(e){return}
+ var c=ALL.filter(function(x){return [x[0]].concat(Object.keys(I18N).map(function(l){return I18N[l][x[0]]}),ALIAS[x[0]]||[]).filter(Boolean).map(fold).indexOf(hq)>=0})[0];
+ if(!c)return;
+ s=clone(BLANK);book={};book[K(year)]=s;isExample=false;s.main.name=T(c[0]);
+ var us=s.units==="us";if(c[2]===2){s.main.unit="tree";s.measure="trees";s.every=7}else{s.main.unit=c[2]?(us?"bushel":"tonne"):(us?"pound":"kilogram");s.measure="area"}})();
+$("lens-sw").addEventListener("click",function(){var on=this.getAttribute("aria-checked")!=="true",v=$("lens-video");
+ this.setAttribute("aria-checked",String(on));$("lens-phone").hidden=!on;
+ if(on){if(!v.src)v.src="familyfarm-lens-demo.mp4";v.play().catch(function(){})}else v.pause()});
+window.__ffMath={set:function(v){s=v},rowRevenue:rowRevenue,totalCost:totalCost,payouts:payouts};
+render(true);
+})();
+</script>
+<script>
+/* Ask my agent (Erik, 2026-11-05): the estimate as text for the person's own AI
+   to check. Built from what the page shows, so it always matches the screen. */
+(function(){
+var d=document.getElementById("agent"),pre=document.getElementById("agent-text"),st=document.getElementById("agent-status");
+function t(el){return el?el.textContent.replace(/\s+/g," ").trim():""}
+function seen(el){return !!el&&el.offsetParent!==null}
+function brief(){
+ var empty=isEmpty();
+ var T=window.ffT||function(k){return k};
+ var L=empty?["# "+T("Help me estimate my harvest"),T("I'm using the crop calculator at family.farm and haven't filled it in yet. Ask me what I grow, how much I plant, my yield, what I sell it for and my seeding, cultivating and harvesting costs. Then work out the year's net the way it does: sales (yield x how much is planted x price) less those three costs. Finish with the numbers I should enter at family.farm."),""]
+  :["# "+t(document.querySelector("h1")),T("I used the crop calculator at family.farm. Please verify it with me: are my yields, prices and costs realistic for this crop and where I farm, what have I missed, and what would most improve the net?"),""];
+ var leg=null;
+ document.querySelectorAll("fieldset label.f, fieldset label.check").forEach(function(l){if(!seen(l))return;
+  var c=l.querySelector("input,select");if(!c)return;
+  var line;
+  if(c.type==="checkbox"){if(!c.checked)return;line="- "+t(l)}
+  else{if(c.value==="")return;var k=l.cloneNode(true);k.querySelectorAll("input,select").forEach(function(x){x.remove()});
+   line="- "+t(k)+": "+(c.tagName==="SELECT"?c.options[c.selectedIndex].text:c.value)}
+  var g=t(l.closest("fieldset").querySelector("legend"));if(g&&g!==leg){leg=g;L.push("### "+g)}
+  L.push(line)});
+ L.push("","## "+T("What it works out"));
+ L.push("- "+t(document.getElementById("net-label"))+": "+t(document.getElementById("net")));
+ var dts=document.querySelectorAll("#sums dt");dts.forEach(function(dt){L.push("- "+t(dt)+": "+t(dt.nextElementSibling))});
+ if(seen(document.getElementById("range-box"))){L.push("","## "+T("If prices move"));document.querySelectorAll("#range>div").forEach(function(x){L.push("- "+t(x.querySelector("span"))+": "+t(x.querySelector("b")))})}
+ if(seen(document.getElementById("vs"))){L.push("","## "+T("Forward (the plan) against Results (what happened)"));document.querySelectorAll("#vs dt").forEach(function(dt){L.push("- "+t(dt)+": "+t(dt.nextElementSibling))})}
+ var others=document.querySelectorAll('#ytabs button[aria-pressed="false"]');if(others.length){L.push("","## "+T("Other years"));others.forEach(function(b){L.push("- "+t(b.querySelector("span"))+": "+t(b.querySelector("b")))})}
+ var pays=document.querySelectorAll("#pay li:not(.hint)");if(pays.length){L.push("","## "+T("When the money arrives"));pays.forEach(function(li){var s=li.children,w=s[0].querySelector(".hint");var name=t(s[0].firstChild);L.push("- "+name+(w?" ("+t(w)+")":"")+": "+t(s[1]))})}
+ return L.join("\n");
+}
+/* $0 means nothing to check yet, so the agent is asked to help fill it in (Erik, 2026-11-05). */
+function isEmpty(){return /^\$?0$/.test(t(document.getElementById("net")).replace(/[^0-9$]/g,""))}
+function label(){var T=window.ffT||function(k){return k},e=isEmpty();document.getElementById("ask").textContent=T(e?"Ask my agent to try it":"Ask my agent to verify");document.getElementById("agent-t").textContent=T(e?"Ask your agent to try it":"Ask your agent to verify this estimate")}
+document.addEventListener("ff:lang",label);
+new MutationObserver(label).observe(document.getElementById("net"),{childList:true,characterData:true,subtree:true});label();
+document.getElementById("ask").addEventListener("click",function(){label();pre.textContent=brief();st.textContent="";d.showModal()});
+document.getElementById("agent-copy").addEventListener("click",function(){var txt=pre.textContent;
+ (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){st.textContent=(window.ffT||String)("Copied. Paste it into your AI.")},function(){var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);st.textContent=(window.ffT||String)("Selected. Copy it with your keyboard.")})});
+d.querySelector(".agent-close").addEventListener("click",function(){d.close()});
+d.addEventListener("click",function(e){if(e.target===d)d.close()});
+})();
+</script>
