@@ -800,3 +800,9 @@ d.querySelector(".agent-close").addEventListener("click",function(){d.close()});
 d.addEventListener("click",function(e){if(e.target===d)d.close()});
 })();
 </script>
+<script>/* The copyright year follows the calendar. The page says 2026; from 2027 on, the visitor's own clock says the rest. */
+(function(){var y=new Date().getFullYear();if(!(y>2026))return;
+function fix(n){if(n.data.indexOf("\u00a9 2026")>-1&&n.parentNode&&n.parentNode.nodeName!="SCRIPT")n.data=n.data.replace("\u00a9 2026","\u00a9 "+y)}
+function walk(r){if(r.nodeType==3)return fix(r);var w=document.createTreeWalker(r,4),n;while(n=w.nextNode())fix(n)}
+walk(document.body);
+new MutationObserver(function(l){l.forEach(function(m){m.type=="characterData"?fix(m.target):m.addedNodes.forEach(walk)})}).observe(document.body,{subtree:true,childList:true,characterData:true})})();</script>
