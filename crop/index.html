@@ -448,6 +448,8 @@ function inputsOf(st){function crop(c){return c&&{key:keyOf(c.name)||"other",uni
   main:crop(st.main),alternate:st.alternate&&st.averages?crop(st.alternate):undefined,pay:st.pay,months:n(st.months),harvestShare:n(st.harvestShare),harvestMonth:st.harvest?+st.harvest.slice(5,7):0,countLow:!!st.countLow}}
 function keyOf(name){var low=String(name||"").trim().toLowerCase();if(!low)return null;var c=ALL.filter(function(x){return x[0].toLowerCase()===low||T(x[0]).toLowerCase()===low||Object.keys(I18N).some(function(l){return (I18N[l][x[0]]||"").toLowerCase()===low})})[0];return c?c[0]:null}
 var logT;
+var NO_MAIL_REGIONS={MX:1,BR:1,ES:1};
+function mailHere(){return NO_MAIL_REGIONS[COUNTRY_OF[cur]]!==1}
 function logSoon(){if(!LOG_URL||optedOut()||isExample||shared||!s._t)return;clearTimeout(logT);var st=s,y=year,f=face;logT=setTimeout(function(){var id=browserId();if(!id)return;var k=keyOf(st.main.name);
  fetch(LOG_URL,{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,body:JSON.stringify({vertical:"familyfarm",browser_id:id,item_key:k,item_name:k?null:st.main.name,period:y,face:f,lang:lang,region:COUNTRY_OF[cur],currency:cur,inputs:inputsOf(st),net:netOf(st)})}).catch(function(){})},2000)}
 function inYear(st,y){var c=clone(st);delete c._t;if(c.harvest)c.harvest=(Y0+OFF[y])+c.harvest.slice(4);return c}
@@ -542,7 +544,8 @@ function chrome(){
  $("own-note").hidden=isExample||shared;
  $("show-example").hidden=isExample;
  $("shared-note").hidden=!shared;
- $("privacy").innerHTML=!LOG_URL?esc(T("Everything stays in this browser unless you email it to yourself.")):optedOut()?esc(T("Opted out: nothing is sent from this browser."))
+ document.querySelector(".mailme").hidden=!mailHere();
+ $("privacy").innerHTML=!LOG_URL?esc(T(mailHere()?"Everything stays in this browser unless you email it to yourself.":"Everything stays in this browser. Nothing is sent anywhere.")):optedOut()?esc(T("Opted out: nothing is sent from this browser."))
   :esc(T("Free, with no sign-up. Your numbers are saved anonymously, with no name or email, to improve farm averages."))+' <button type="button" class="link" id="optout">'+esc(T("Opt out of anonymous data"))+'</button>';
  applyMode();
  /* Forward is for this year or next; last year can only be Results (Erik, 2026-11-05: "forward can't be last
@@ -676,7 +679,7 @@ function mailRows(){var out=[],sym=CURS[cur].sym.trim();$("sums").querySelectorA
 function payRows(){var out=[];$("pay").querySelectorAll("li").forEach(function(li){if(li.classList.contains("hint")||li.children.length<2)return;var a=li.children[0],h=a.querySelector(".hint"),sh=li.children[1].textContent.trim();
  out.push({label:(a.childNodes[0].textContent+(h?" · "+h.textContent:"")).trim(),shown:sh,amount:amountOf(sh)})});return out.filter(okRow)}
 function cropName(){var n=String((s.main&&s.main.name)||(chosenKey?T(chosenKey):"")||T("Crop")).replace(/[^\p{L} '-]/gu," ").replace(/^[^\p{L}]+/u,"").replace(/\s+/g," ").trim().slice(0,40);return n||T("Crop")}
-$("mailme").addEventListener("submit",function(e){e.preventDefault();
+$("mailme").addEventListener("submit",function(e){e.preventDefault();if(!mailHere())return;
  var f=this,to=f.querySelector("input").value.trim(),st=$("mailme-status"),btn=f.querySelector("button"),url=shareUrl();
  function viaMailApp(){var body=T("My harvest numbers on family.farm:")+"\n\n"+$("net-label").textContent+": "+$("net").textContent+"\n\n"+T("Open them:")+" "+url;
   location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(T("My harvest numbers"))+"&body="+encodeURIComponent(body);
