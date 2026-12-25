@@ -427,7 +427,7 @@ book[K(year)]=s;
    after #share=, which browsers never send to a server. A shared view is not
    saved over the partner's own numbers until they change something. */
 var shared=false;
-try{var sm=location.hash.match(/^#share=([A-Za-z0-9_-]+)$/);if(sm){var j=JSON.parse(decodeURIComponent(escape(atob(sm[1].replace(/-/g,"+").replace(/_/g,"/")))));
+try{var sm=location.hash.match(/^#share=([A-Za-z0-9_-]+)$/);if(sm){var j=JSON.parse(decodeURIComponent(escape(atob(sm[1].replace(/-/g,"+").replace(/_/g,"/")))),function(k,v){return typeof v==="string"?v.replace(/[<>"&]/g,""):v});
  if(j&&j.years){book={};Object.keys(j.years).forEach(function(k){if(/^(last|this|next)(:results)?$/.test(k))book[k]=Object.assign(clone(BLANK),j.years[k])});
   if(CURS[j.cur])cur=j.cur;face=j.face==="results"?"results":"forward";year=j.year&&book[K(j.year)]?j.year:"this";s=book[K(year)]||(book[K(year)]=clone(BLANK));isExample=false;shared=true}}}catch(e){}
 document.addEventListener("input",function(){shared=false;s._t=1},true);
